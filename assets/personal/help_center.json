@@ -1,0 +1,154 @@
+{
+  "zh": {
+    "title": "帮助中心",
+    "subtitle": "记流水账 · 个人自用版，数据只保存在本机",
+    "sections": [
+      {
+        "title": "这个版本",
+        "items": [
+          {
+            "title": "和官方 BeeCount 有什么区别",
+            "body": "本应用基于开源项目 BeeCount 修改，仅供个人自用，与原作者及官方项目无任何关联。\n\n主要差异：\n· 纯本地运行：没有账号登录、没有云同步、没有共享账本\n· 移除了 AI 相关入口（对话记账、拍照 OCR、语音记账）\n· 移除了捐赠、评分、推广、官方社区链接\n· 应用名为「记流水账」，包名 com.inkbalance.watercount，使用自建签名\n· 周期账单新增工作日规则（见下文）"
+          },
+          {
+            "title": "数据存放在哪",
+            "body": "所有账目保存在本机应用的 SQLite 数据库里，不会上传到任何服务器。\n\n需要注意：卸载应用或清除应用数据会一并删除账本，且无法找回。换手机、重装系统前请先导出备份。"
+          }
+        ]
+      },
+      {
+        "title": "记账与周期账单",
+        "items": [
+          {
+            "title": "周期账单怎么用",
+            "body": "路径：我的 → 自动化 → 周期账单。\n\n可以按 每天 / 每周 / 每月 / 每年 设置重复规则，并指定间隔与日期。规则到期后，应用会在你下次打开时自动补上这笔账目——也就是说，不打开应用不会自动记账。\n\n如果希望有提醒，可开启「每日记账提醒」（我的 → 自动化 → 提醒），提醒时间可以自己设置。"
+          },
+          {
+            "title": "工作日规则：跳过与顺延",
+            "body": "编辑周期账单时可选「工作日规则」：\n\n· 不处理：按原定日期记账，不管是不是工作日\n· 跳过非工作日：落在周末或法定节假日的那一期直接不记。例如「每天地铁」选了跳过，国庆假期就不会产生账单，10 月 8 日上班才继续记\n· 顺延到工作日：这一期仍然要记，只是挪到下一个工作日。例如每月 1 日的房租，10 月 1 日放假就顺延到 10 月 8 日\n\n判断依据是中国法定节假日安排，包含调休上班日——比如某年 1 月 31 日是周日但要上班，这天会被算作工作日。"
+          },
+          {
+            "title": "节假日数据从哪来",
+            "body": "应用内置了最近几年的节假日安排，同时会在需要时联网更新（每年 11 月国务院发布次年安排后会自动更新）。\n\n这个请求只是一次普通的文件下载，不携带任何账本数据。没有网络时使用内置数据；如果某一年没有数据，会退化为「只看周一到周五」。"
+          }
+        ]
+      },
+      {
+        "title": "数据安全与备份",
+        "items": [
+          {
+            "title": "怎么备份和恢复",
+            "body": "路径：我的 → 数据管理。\n\n· 导出 CSV / Excel：适合拿去表格里分析，也可以作为迁移用的中间格式\n· 完整数据导出：用于备份与恢复，建议定期做\n\n换手机时，先在旧机做完整导出，在新机导入即可。"
+          }
+        ]
+      },
+      {
+        "title": "更新与安装",
+        "items": [
+          {
+            "title": "怎么更新到新版本",
+            "body": "路径：我的 → 关于 → 检查更新。\n\n应用会去查询这个项目自己仓库的发布页，下载对应版本的安装包。由于是自签名安装，第一次需要在系统里允许「安装未知应用」，之后每次更新系统还会弹一次确认框——这是 Android 的限制，无法跳过。\n\n更新是覆盖安装，账本数据会保留。前提是签名一致：本应用始终使用同一把签名密钥。"
+          },
+          {
+            "title": "提示「应用未安装」怎么办",
+            "body": "通常是签名不一致：手机上装的是官方版或其它人改过的版本，覆盖安装会被系统拒绝。\n\n处理办法：确认安装包的来源是本项目的发布页；如果之前装过官方版（应用名「蜜蜂记账」），它与本应用是两个独立应用，可以同时存在，卸载旧的那个不会影响本应用的数据。"
+          }
+        ]
+      },
+      {
+        "title": "外观与常见问题",
+        "items": [
+          {
+            "title": "桌面图标没更新",
+            "body": "更新后如果桌面图标还是旧的，多半是启动器缓存。\n\n依次尝试：重启手机 → 在设置里把「图标样式」切换成别的再切回来 → 清理桌面应用的数据（会重排桌面布局）。\n\n判断是否真的换成功：设置 → 应用 → 应用管理 → 记流水账，看页面顶部的图标。那里是系统直接从安装包读的，不经过桌面缓存。"
+          },
+          {
+            "title": "主题图标只有一个水滴",
+            "body": "Android 13 及以上的「主题图标」会让图标跟随壁纸变色。这类图标只用单色轮廓，因此只保留水滴外形，里面的人民币符号不显示——这是单色层的能力限制，不是渲染错误。"
+          },
+          {
+            "title": "为什么没有云同步和 AI",
+            "body": "这个版本定位是个人自用记账，刻意只保留本地能力：数据不出手机、不需要账号、不依赖第三方服务，也就不会有服务停运或涨价导致账本不可用的问题。\n\n相关代码并未删除，只是入口被隐藏了，将来需要时再打开。"
+          }
+        ]
+      }
+    ],
+    "footer": "本应用基于开源项目 BeeCount 修改，仅供个人学习与自用。原项目版权归其作者所有。"
+  },
+  "en": {
+    "title": "Help",
+    "subtitle": "WaterBook · personal build, data stays on this device",
+    "sections": [
+      {
+        "title": "About this build",
+        "items": [
+          {
+            "title": "How it differs from official BeeCount",
+            "body": "This app is a modified build of the open-source BeeCount project, for personal use only. It is not affiliated with the original authors.\n\nMain differences:\n· Local only: no sign-in, no cloud sync, no shared ledgers\n· AI features removed (chat booking, OCR, voice entry)\n· Donations, ratings, promo and official community links removed\n· App name \"WaterBook\", package com.inkbalance.watercount, self-signed\n· Recurring bills support working-day rules (see below)"
+          },
+          {
+            "title": "Where is my data",
+            "body": "All entries live in the app's local SQLite database. Nothing is uploaded anywhere.\n\nUninstalling the app or clearing its data deletes every ledger permanently. Export a backup before switching phones or reinstalling."
+          }
+        ]
+      },
+      {
+        "title": "Entries and recurring bills",
+        "items": [
+          {
+            "title": "How recurring bills work",
+            "body": "Me → Automation → Recurring bills.\n\nSupports daily / weekly / monthly / yearly with intervals and specific dates. Due entries are generated the next time you open the app — nothing runs while the app is closed.\n\nFor a reminder, enable the daily reminder (Me → Automation → Reminders) and pick your own time."
+          },
+          {
+            "title": "Working-day rule: skip or shift",
+            "body": "Each recurring bill can use a working-day rule:\n\n· No adjustment — bill on the nominal date regardless\n· Skip non-working days — that occurrence is dropped. A daily commute bill stops during a 7-day holiday and resumes on the first working day\n· Shift to next working day — the occurrence still happens, moved to the next working day. Rent due on the 1st moves to the first day back\n\nJudgement follows China's official holiday calendar, including make-up workdays: a Sunday that the government designates as a workday still counts as a working day."
+          },
+          {
+            "title": "Where holiday data comes from",
+            "body": "Recent years are bundled with the app, and data is refreshed online when needed (China publishes next year's schedule each November).\n\nThe request is a plain file download carrying no ledger data. Offline, bundled data is used. If a year has no data, the app falls back to \"Monday to Friday\"."
+          }
+        ]
+      },
+      {
+        "title": "Backup",
+        "items": [
+          {
+            "title": "Backup and restore",
+            "body": "Me → Data management.\n\n· CSV / Excel export — for spreadsheets or migration\n· Full data export — for backup and restore, recommended regularly\n\nMoving phones: export on the old device, import on the new one."
+          }
+        ]
+      },
+      {
+        "title": "Updates",
+        "items": [
+          {
+            "title": "How to update",
+            "body": "Me → About → Check for updates.\n\nThe app queries this project's own release page and downloads the matching package. Because it is self-signed, Android asks once to allow installing unknown apps, and shows a confirmation dialog on every update — that cannot be bypassed.\n\nUpdates install over the existing app and keep your data, as long as the signing key matches — this build always uses the same key."
+          },
+          {
+            "title": "\"App not installed\" error",
+            "body": "Almost always a signature mismatch: the package on the phone came from a different build.\n\nMake sure the package comes from this project's release page. The official app (named differently) is a separate app and can coexist; removing it does not affect this app's data."
+          }
+        ]
+      },
+      {
+        "title": "Appearance and FAQ",
+        "items": [
+          {
+            "title": "Launcher icon did not change",
+            "body": "Usually a launcher cache.\n\nTry in order: reboot → switch the system icon style to another and back → clear the launcher app's data (this resets the home screen layout).\n\nTo verify: Settings → Apps → WaterBook. The icon on that screen is read straight from the package and bypasses the launcher cache."
+          },
+          {
+            "title": "Themed icon shows only the droplet",
+            "body": "Android 13+ themed icons tint with the wallpaper and use a monochrome silhouette only. The droplet outline survives, the yen symbol does not — a limitation of monochrome layers, not a rendering bug."
+          },
+          {
+            "title": "Why no cloud sync or AI",
+            "body": "This build is deliberately local-only: data never leaves the phone, no account is needed, and nothing depends on third-party services that could shut down or change pricing.\n\nThe code is still there — only the entry points are hidden."
+          }
+        ]
+      }
+    ],
+    "footer": "Modified from the open-source BeeCount project, for personal use. Original copyright belongs to its authors."
+  }
+}

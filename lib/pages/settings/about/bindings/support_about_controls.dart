@@ -10,7 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../../personal/personal_flags.dart';
-import '../../help_center_page.dart';
+import '../../../../personal/repo_config.dart';
 import '../../log_center_page.dart';
 import '../../privacy_policy_page.dart';
 import '../../../../services/marketing/product_promos.dart';
@@ -67,9 +67,6 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
 
   void _page(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
-  String _hex(Color c) => [c.r, c.g, c.b]
-      .map((v) => ((v * 255).round() & 0xff).toRadixString(16).padLeft(2, '0'))
-      .join();
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
@@ -235,11 +232,9 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
           Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
             TextButton(
                 key: const ValueKey('support-changelog'),
-                onPressed: () => _page(HelpCenterPage(
-                    title: l.aboutChangelog,
-                    initialUrl: WebsiteUrls.changelogEmbed(locale,
-                        dark: Theme.of(context).brightness == Brightness.dark,
-                        primaryHex: _hex(primary)))),
+                // 个人分支：更新日志指向本仓库 Releases。官方更新日志讲的是
+                // 云同步/AI 等本分支已摘除的功能，看它只会误导。
+                onPressed: () => open(RepoConfig.releasesPage),
                 child: Text(l.aboutChangelog)),
             TextButton(
                 key: const ValueKey('support-privacy'),

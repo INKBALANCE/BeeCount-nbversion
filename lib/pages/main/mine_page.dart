@@ -10,13 +10,12 @@ import 'mine/bindings/mine_cloud.dart';
 import 'mine/bindings/mine_actions.dart';
 import '../../providers/github_star_provider.dart';
 import '../../services/export/share_poster_service.dart';
-import '../../utils/website_urls.dart';
 import '../shared/widgets/feature_dot.dart';
-import '../settings/help_center_page.dart';
 import '../settings/data_management_page.dart';
 import '../settings/appearance_settings_page.dart';
 import '../settings/smart_billing_page.dart';
 import '../settings/automation_page.dart';
+import '../settings/personal_help_page.dart';
 import '../settings/about_page.dart';
 import '../report/annual_report_page.dart';
 import '../donation/donation_page.dart';
@@ -94,14 +93,10 @@ class MinePage extends ConsumerWidget {
                 group(l.v4MineHelpGroup, [
                   row(l.about, l.aboutDesc, 'Info',
                       () => open(const AboutPage())),
-                  row(l.mineHelp, l.mineHelpSubtitle, 'CircleHelp', () async {
-                    if (kHelpCenterInApp) {
-                      open(const HelpCenterPage());
-                    } else {
-                      await tryOpenMineUrl(Uri.parse(
-                          WebsiteUrls.docs(Localizations.localeOf(context))));
-                    }
-                  })
+                  // 个人分支：帮助改为内置本地页，不再跳官方文档站
+                  // （官方文档描述的是云同步/AI/共享账本等本分支已摘除的功能）
+                  row(l.mineHelp, l.mineHelpSubtitle, 'CircleHelp',
+                      () => open(const PersonalHelpPage()))
                 ]),
                 group(l.v4MineSupportGroup, [
                   if (PersonalFlags.donationAndPromo && Platform.isIOS)
