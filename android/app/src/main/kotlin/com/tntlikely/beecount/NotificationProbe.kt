@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -19,22 +20,24 @@ import java.io.File
  * 结果都不写进账本，只落一个独立的采样文件，供调试页查看。
  *
  * 隐私边界（硬约束，改动时不要放宽）：
- * 1. 只有 [WHITELIST] 里的包名会被处理，其余通知在入口直接 return，
- *    不解析、不落盘、不打日志。系统给的是全量授权，过滤只能靠这里。
+ * 1. 只处理用户勾选过的包名（见 [allowedPackages]，默认微信/支付宝，可在设置页增减），
+ *    其余通知在入口直接 return，不解析、不落盘、不打日志。
+ *    系统给的是全量授权，过滤只能靠这里。
  * 2. 只取 title / text / 包名 / 时间，不碰 extras 里的图片、图标、模板。
  * 3. 正文截断到 [MAX_TEXT]，避免把整段聊天内容存下来。
  * 4. 数据只写应用私有目录，不上传；调试页可一键清空。
  * 5. 默认关闭，用户在设置页显式打开才生效。
  */
 object NotificationProbe {
-    /** 只监听这两个包。短信（验证码）等一律不在白名单内。 */
-    private val WHITELIST = setOf(
+    /** 默认只监听这两个包；用户可在「允许监听的 App」里增减（如加入银行 App）。 */
+    private val DEFAULT_ALLOWED = setOf(
         "com.tencent.mm",                    // 微信
         "com.eg.android.AlipayGphone",       // 支付宝
     )
 
     private const val PREFS = "notification_probe"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_ALLOWED = "allowed_packages"
     private const val FILE_NAME = "notification_probe.jsonl"
     private const val MAX_RECORDS = 300
     private const val MAX_TEXT = 60
@@ -64,6 +67,59 @@ object NotificationProbe {
     }
 
     fun isConnected(): Boolean = connected
+
+    /** 当前允许监听的包名集合；从未设置过时返回默认值。 */
+    fun allowedPackages(context: Context): Set<String> {
+        val saved = prefs(context).getStringSet(KEY_ALLOWED, null)
+        return saved?.toSet() ?: DEFAULT_ALLOWED
+    }
+
+    fun setAllowedPackages(context: Context, packages: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_ALLOWED, packages.toSet()).apply()
+    }
+
+    fun resetAllowedPackages(context: Context) {
+        prefs(context).edit().remove(KEY_ALLOWED).apply()
+    }
+
+    /**
+     * 列出可勾选的应用（有启动图标的，即用户能正常打开的 App）。
+     *
+     * 不硬编码银行包名：各银行包名不统一且随版本变化，让用户自己勾选更稳，
+     * 隐私边界也更清晰（用户明确决定把哪个 App 的通知交给本应用处理）。
+     */
+    fun installedApps(context: Context): List<Map<String, Any?>> {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val allowed = allowedPackages(context)
+        val seen = mutableSetOf<String>()
+        val out = mutableListOf<Map<String, Any?>>()
+        for (info in pm.queryIntentActivities(intent, 0)) {
+            val pkg = info.activityInfo?.packageName ?: continue
+            if (!seen.add(pkg)) continue
+            val appInfo = try {
+                pm.getApplicationInfo(pkg, 0)
+            } catch (_: Exception) {
+                null
+            }
+            val label = try {
+                appInfo?.let { pm.getApplicationLabel(it).toString() } ?: pkg
+            } catch (_: Exception) {
+                pkg
+            }
+            val system = appInfo != null &&
+                (appInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+            out.add(
+                mapOf(
+                    "packageName" to pkg,
+                    "label" to label,
+                    "system" to system,
+                    "allowed" to allowed.contains(pkg),
+                )
+            )
+        }
+        return out.sortedBy { (it["label"] as? String)?.lowercase() ?: "" }
+    }
 
     /** 自检：直接写一条记录，验证"写入 -> 读取"这段链路本身是否正常。 */
     fun selfTest(context: Context) {
@@ -121,8 +177,8 @@ object NotificationProbe {
     fun record(context: Context, sbn: StatusBarNotification) {
         if (!isEnabled(context)) return
         val pkg = sbn.packageName ?: return
-        // 白名单之外的包名在这里就结束：不解析、不落盘
-        if (pkg !in WHITELIST) return
+        // 用户白名单之外的包名在这里就结束：不解析、不落盘
+        if (pkg !in allowedPackages(context)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = firstNonEmpty(
@@ -134,9 +190,11 @@ object NotificationProbe {
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
             extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
         )
-        if (title.isEmpty() && text.isEmpty()) return
 
         val joined = "$title $text"
+        // 银行/支付 App 出于安全，后台时可能只发占位文案（正文为空），
+        // 这种情况要单独标记出来，否则用户会以为"没收到"
+        val emptyContent = title.isBlank() && text.isBlank()
         val hasAmount = AMOUNT_REGEX.containsMatchIn(joined)
         val looksLikePayment = hasAmount || PAY_HINTS.any { joined.contains(it) }
 
@@ -147,6 +205,8 @@ object NotificationProbe {
             put("at", sbn.postTime)
             put("amountFound", hasAmount)
             put("accepted", looksLikePayment)
+            put("channel", sbn.notification?.channelId ?: "")
+            put("empty", emptyContent)
         }
         append(context, record)
     }
@@ -201,6 +261,8 @@ object NotificationProbe {
                             "at" to json.optLong("at"),
                             "amountFound" to json.optBoolean("amountFound"),
                             "accepted" to json.optBoolean("accepted"),
+                            "channel" to json.optString("channel"),
+                            "empty" to json.optBoolean("empty"),
                         )
                     )
                 } catch (_: Exception) {

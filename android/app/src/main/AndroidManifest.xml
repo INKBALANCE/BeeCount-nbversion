@@ -1,6 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Required for Supabase network requests -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 探针需要列出已安装应用供用户勾选「允许监听哪些 App」。
+         Android 11+ 的应用可见性限制下，不加这条 queryIntentActivities 只返回自己。 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <!-- Required for voice recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

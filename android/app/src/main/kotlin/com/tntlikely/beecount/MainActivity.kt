@@ -286,6 +286,19 @@ class MainActivity: FlutterFragmentActivity() {
                         result.success(true)
                     }
                     "readRecords" -> result.success(NotificationProbe.readRecords(this))
+                    "installedApps" ->
+                        result.success(NotificationProbe.installedApps(this))
+                    "allowedPackages" ->
+                        result.success(NotificationProbe.allowedPackages(this).toList())
+                    "setAllowedPackages" -> {
+                        val list = call.argument<List<String>>("packages") ?: emptyList()
+                        NotificationProbe.setAllowedPackages(this, list.toSet())
+                        result.success(true)
+                    }
+                    "resetAllowedPackages" -> {
+                        NotificationProbe.resetAllowedPackages(this)
+                        result.success(true)
+                    }
                     "stats" -> result.success(NotificationProbe.stats(this))
                     "exportText" -> result.success(NotificationProbe.exportText(this))
                     "clear" -> {

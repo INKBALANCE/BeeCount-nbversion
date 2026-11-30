@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../services/platform/notification_probe_service.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'notification_probe_apps_page.dart';
 
 /// C-0 探针：通知采样调试页。
 ///
@@ -32,6 +33,7 @@ class _NotificationProbePageState extends State<NotificationProbePage>
   bool _enabled = false;
   List<NotificationProbeRecord> _records = const [];
   NotificationProbeStats _stats = const NotificationProbeStats(0, 0, 0);
+  Set<String> _allowed = <String>{};
 
   @override
   void initState() {
@@ -60,6 +62,7 @@ class _NotificationProbePageState extends State<NotificationProbePage>
     final enabled = await NotificationProbeService.isEnabled();
     final records = await NotificationProbeService.readRecords();
     final stats = await NotificationProbeService.stats();
+    final allowed = await NotificationProbeService.allowedPackages();
     if (!mounted) return;
     setState(() {
       _granted = granted;
@@ -67,6 +70,7 @@ class _NotificationProbePageState extends State<NotificationProbePage>
       _enabled = enabled;
       _records = records;
       _stats = stats;
+      _allowed = allowed;
       _loading = false;
     });
   }
@@ -144,6 +148,19 @@ class _NotificationProbePageState extends State<NotificationProbePage>
                   _enabled ? '只采集微信与支付宝的通知' : '未开启时一条都不会记录',
               value: _enabled,
               onChanged: _toggle,
+            ),
+            const BeeDivider(),
+            BeeMenuRow(
+              title: '④ 允许监听的 App',
+              subtitle: _allowed.isEmpty
+                  ? '未选择，不会记录任何通知'
+                  : '已选 ${_allowed.length} 个（含银行 App 需自行添加）',
+              leading: const BeeLineIcon('Sparkles', size: 20),
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const NotificationProbeAppsPage()));
+                await _reload();
+              },
             ),
           ]),
         ),
@@ -247,14 +264,27 @@ class _NotificationProbePageState extends State<NotificationProbePage>
                     fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(width: 8),
             Text(time, style: muted),
+            if (record.channel.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                  child: Text(record.channel,
+                      style: muted, overflow: TextOverflow.ellipsis)),
+            ],
             const Spacer(),
-            if (record.amountFound)
+            if (record.empty)
+              _chip('无正文', const Color(0xFFC62828))
+            else if (record.amountFound)
               _chip('含金额', const Color(0xFF2E7D32))
             else if (record.accepted)
               _chip('疑似支付', const Color(0xFF1565C0))
             else
               _chip('已丢弃', Theme.of(context).hintColor),
           ]),
+          if (record.empty) ...[
+            const SizedBox(height: 6),
+            Text('收到了通知，但 App 没有下发正文（可能被系统隐藏或只发了占位文案）',
+                style: muted),
+          ],
           if (record.title.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(record.title,

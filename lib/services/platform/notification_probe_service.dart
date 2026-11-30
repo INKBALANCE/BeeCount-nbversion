@@ -51,6 +51,41 @@ class NotificationProbeService {
     await _channel.invokeMethod('setEnabled', {'enabled': enabled});
   }
 
+  /// 当前允许监听的包名。从未设置过时原生侧返回默认的微信/支付宝。
+  static Future<Set<String>> allowedPackages() async {
+    if (!isSupported) return const {};
+    final raw = await _channel.invokeMethod<List<dynamic>>('allowedPackages');
+    return (raw ?? const []).map((e) => '$e').toSet();
+  }
+
+  static Future<void> setAllowedPackages(Set<String> packages) async {
+    if (!isSupported) return;
+    await _channel
+        .invokeMethod('setAllowedPackages', {'packages': packages.toList()});
+  }
+
+  static Future<void> resetAllowedPackages() async {
+    if (!isSupported) return;
+    await _channel.invokeMethod('resetAllowedPackages');
+  }
+
+  /// 已安装应用（有启动图标的），供用户勾选允许监听的 App。
+  static Future<List<InstalledApp>> installedApps() async {
+    if (!isSupported) return const [];
+    final raw = await _channel.invokeMethod<List<dynamic>>('installedApps');
+    if (raw == null) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => InstalledApp(
+              packageName: '${e['packageName'] ?? ''}',
+              label: '${e['label'] ?? ''}',
+              isSystem: e['system'] == true,
+              allowed: e['allowed'] == true,
+            ))
+        .where((e) => e.packageName.isNotEmpty)
+        .toList();
+  }
+
   static Future<List<NotificationProbeRecord>> readRecords() async {
     if (!isSupported) return const [];
     final raw = await _channel.invokeMethod<List<dynamic>>('readRecords');
@@ -88,6 +123,8 @@ class NotificationProbeRecord {
     required this.postedAt,
     required this.amountFound,
     required this.accepted,
+    this.channel = '',
+    this.empty = false,
   });
 
   final String packageName;
@@ -99,6 +136,12 @@ class NotificationProbeRecord {
   /// 是否被判定为"疑似支付通知"。false 的记录仅用于观察误杀，不进任何后续流程。
   final bool accepted;
 
+  /// 通知渠道 id。银行 App 常把「交易提醒」和「营销推送」放在不同渠道，靠它区分。
+  final String channel;
+
+  /// 收到了通知但正文为空（App 只发了占位文案）。这种情况无法解析金额，需要人工补。
+  final bool empty;
+
   factory NotificationProbeRecord.fromMap(Map<dynamic, dynamic> map) {
     final millis = (map['at'] as num?)?.toInt() ?? 0;
     return NotificationProbeRecord(
@@ -108,6 +151,8 @@ class NotificationProbeRecord {
       postedAt: DateTime.fromMillisecondsSinceEpoch(millis),
       amountFound: map['amountFound'] == true,
       accepted: map['accepted'] == true,
+      channel: '${map['channel'] ?? ''}',
+      empty: map['empty'] == true,
     );
   }
 
@@ -118,6 +163,20 @@ class NotificationProbeRecord {
         'self-test' => '自检',
         _ => packageName,
       };
+}
+
+class InstalledApp {
+  const InstalledApp({
+    required this.packageName,
+    required this.label,
+    required this.isSystem,
+    required this.allowed,
+  });
+
+  final String packageName;
+  final String label;
+  final bool isSystem;
+  final bool allowed;
 }
 
 class NotificationProbeStats {
