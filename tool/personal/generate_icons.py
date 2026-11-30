@@ -12,6 +12,15 @@
     android/app/src/main/res/mipmap-*/ic_launcher.png   旧版启动器图标（带圆角）
     ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png  iOS 全尺寸（正方形、无透明）
     dist/icon-design/preview-1024.png                   评审用大图
+
+注意（踩过的坑，2026-11-30）：
+    上游在 drawable-{m,h,xh,xxh,xxxh}dpi/ 下留有 ic_launcher_foreground.png 与
+    ic_launcher_monochrome.png（画的是蜜蜂）。带密度限定符的 PNG 优先级高于
+    drawable/ic_launcher_foreground.xml，导致真机上自适应图标拼成
+    「新背景色 + 旧蜜蜂前景」，桌面与应用信息页都还是蜜蜂，只有应用内（Flutter
+    资源 assets/bee.svg）变了。
+    这些 PNG 已删除。本脚本不要再生成任何密度版前景位图 —— 矢量 XML 已覆盖全
+    部密度，多一份位图只会把它盖掉。
 """
 
 import json
