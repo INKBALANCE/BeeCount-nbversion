@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/reminder_providers.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../transaction/recurring_transaction_page.dart';
+import 'notification_probe_page.dart';
 import 'reminder_settings_page.dart';
 
 /// Entry only: recurring rules and OS reminder settings stay in their original
@@ -44,6 +45,13 @@ class AutomationPage extends ConsumerWidget {
                   subtitle: reminderSubtitle,
                   leading: const BeeLineIcon('Bell'),
                   onTap: () => open(const ReminderSettingsPage())),
+              const BeeDivider(),
+              // C-0 探针：验证「通知监听自动入账」是否可行，验证完移除或正式化
+              BeeMenuRow(
+                  title: '通知采样探针（实验）',
+                  subtitle: '确认微信/支付宝通知能否解析出金额，只采样不记账',
+                  leading: const BeeLineIcon('Sparkles'),
+                  onTap: () => open(const NotificationProbePage())),
             ])),
       ])),
     ]));

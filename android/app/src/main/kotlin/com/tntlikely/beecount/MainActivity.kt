@@ -25,6 +25,7 @@ class MainActivity: FlutterFragmentActivity() {
     private val SCREENSHOT_CHANNEL = "com.tntlikely.beecount/screenshot"
     private val LOGGER_CHANNEL = "com.beecount.logger"
     private val SHARE_CHANNEL = "com.tntlikely.beecount/share"
+    private val PROBE_CHANNEL = "com.inkbalance.watercount/notification_probe"
 
     private var screenshotObserver: ScreenshotObserver? = null
 
@@ -263,6 +264,32 @@ class MainActivity: FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // C-0 探针：通知采样。只暴露采样结果的读写，不涉及任何记账写入。
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROBE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isPermissionGranted" ->
+                        result.success(NotificationProbe.isPermissionGranted(this))
+                    "openPermissionSettings" -> {
+                        NotificationProbe.openPermissionSettings(this)
+                        result.success(true)
+                    }
+                    "isEnabled" -> result.success(NotificationProbe.isEnabled(this))
+                    "setEnabled" -> {
+                        NotificationProbe.setEnabled(this, call.argument<Boolean>("enabled") ?: false)
+                        result.success(true)
+                    }
+                    "readRecords" -> result.success(NotificationProbe.readRecords(this))
+                    "stats" -> result.success(NotificationProbe.stats(this))
+                    "exportText" -> result.success(NotificationProbe.exportText(this))
+                    "clear" -> {
+                        NotificationProbe.clearRecords(this)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     private fun scheduleNotification(title: String, body: String, scheduledTimeMillis: Long, notificationId: Int) {
