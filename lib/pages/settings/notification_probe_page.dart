@@ -9,11 +9,14 @@ import '../shared/scaffold/widgets/page_scaffold.dart';
 /// C-0 探针：通知采样调试页。
 ///
 /// 存在的唯一目的：在真实设备上看清微信/支付宝的支付通知里到底有没有金额与商户
-/// 名，用真实样本决定「通知监听自动入账」这条路走不走得通。验证完这个页面会随
-/// 功能一起移除或正式化。
+/// 名，用真实样本决定「通知监听自动入账」这条路走不走得通。
 ///
-/// 因此这里刻意不接入 l10n：文案只服务当前这一次验证，等方案定稿再国际化，
-/// 避免为临时页面往 5 个语言包各加十几条 key。
+/// 三个状态必须分开显示，否则"没记录"无法定位：
+///   ① 通知使用权 —— 系统设置里是否勾选了本应用
+///   ② 监听服务   —— 系统是否真的把服务绑上了（勾选权限不等于已连接）
+///   ③ 开启采样   —— 本模块自己的开关，关着时一条都不记
+///
+/// 因此这里刻意不接 l10n：文案只服务当前这一次验证，方案定稿再国际化。
 class NotificationProbePage extends StatefulWidget {
   const NotificationProbePage({super.key});
 
@@ -21,9 +24,11 @@ class NotificationProbePage extends StatefulWidget {
   State<NotificationProbePage> createState() => _NotificationProbePageState();
 }
 
-class _NotificationProbePageState extends State<NotificationProbePage> {
+class _NotificationProbePageState extends State<NotificationProbePage>
+    with WidgetsBindingObserver {
   bool _loading = true;
   bool _granted = false;
+  bool _connected = false;
   bool _enabled = false;
   List<NotificationProbeRecord> _records = const [];
   NotificationProbeStats _stats = const NotificationProbeStats(0, 0, 0);
@@ -31,19 +36,34 @@ class _NotificationProbePageState extends State<NotificationProbePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _reload();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 从微信/支付宝切回来时自动刷新，否则看到的是离开前的旧列表。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reload();
   }
 
   Future<void> _reload() async {
     if (!mounted) return;
     setState(() => _loading = true);
     final granted = await NotificationProbeService.isPermissionGranted();
+    final connected = await NotificationProbeService.isConnected();
     final enabled = await NotificationProbeService.isEnabled();
     final records = await NotificationProbeService.readRecords();
     final stats = await NotificationProbeService.stats();
     if (!mounted) return;
     setState(() {
       _granted = granted;
+      _connected = connected;
       _enabled = enabled;
       _records = records;
       _stats = stats;
@@ -53,11 +73,21 @@ class _NotificationProbePageState extends State<NotificationProbePage> {
 
   Future<void> _toggle(bool value) async {
     if (value && !_granted) {
-      // 没授权时开关开了也收不到任何东西，直接引导去授权
       await NotificationProbeService.openPermissionSettings();
       return;
     }
     await NotificationProbeService.setEnabled(value);
+    await _reload();
+  }
+
+  /// 权限已授予但服务没连上时，重新请求系统绑定。
+  Future<void> _reconnect() async {
+    if (!_granted) {
+      await NotificationProbeService.openPermissionSettings();
+      return;
+    }
+    await NotificationProbeService.setEnabled(true);
+    await Future<void>.delayed(const Duration(milliseconds: 800));
     await _reload();
   }
 
@@ -95,20 +125,41 @@ class _NotificationProbePageState extends State<NotificationProbePage> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
             BeeMenuRow(
-              title: '通知使用权',
+              title: '① 通知使用权',
               subtitle: _granted ? '已授予' : '未授予，点击前往系统设置',
               leading: const BeeLineIcon('Bell', size: 20),
               onTap: () => NotificationProbeService.openPermissionSettings(),
             ),
             const BeeDivider(),
+            BeeMenuRow(
+              title: '② 监听服务',
+              subtitle: _connected ? '已连接' : '未连接，点击重新绑定',
+              leading: const BeeLineIcon('Zap', size: 20),
+              onTap: _reconnect,
+            ),
+            const BeeDivider(),
             BeeToggleRow(
-              title: '开启采样',
-              subtitle: _granted ? '只采集微信与支付宝的通知' : '需先授予通知使用权',
+              title: '③ 开启采样',
+              subtitle:
+                  _enabled ? '只采集微信与支付宝的通知' : '未开启时一条都不会记录',
               value: _enabled,
               onChanged: _toggle,
             ),
           ]),
         ),
+        if (_enabled && !_connected) ...[
+          const SizedBox(height: 10),
+          BeeStatus(
+              label: '采样已开启，但系统没有把监听服务绑上，这个状态下收不到通知。'
+                  '点上面的「② 监听服务」重新绑定，或重启手机再试。',
+              tone: BeeTone.warning),
+        ],
+        if (!_enabled) ...[
+          const SizedBox(height: 10),
+          BeeStatus(
+              label: '采样开关处于关闭状态，此时不会记录任何通知。',
+              tone: BeeTone.warning),
+        ],
         const SizedBox(height: 12),
         BeeSurface(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -137,6 +188,16 @@ class _NotificationProbePageState extends State<NotificationProbePage> {
                           await _reload();
                         })),
         ]),
+        const SizedBox(height: 8),
+        BeeButton(
+            label: '写入一条自检记录（验证落盘链路）',
+            kind: BeeButtonKind.secondary,
+            onPressed: _loading
+                ? null
+                : () async {
+                    await NotificationProbeService.selfTest();
+                    await _reload();
+                  }),
         const SizedBox(height: 16),
         if (_loading)
           const Padding(

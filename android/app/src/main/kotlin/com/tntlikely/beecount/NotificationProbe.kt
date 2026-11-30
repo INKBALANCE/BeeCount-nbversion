@@ -49,6 +49,36 @@ object NotificationProbe {
 
     // ---------- 状态 ----------
 
+    /**
+     * 系统是否真的把服务绑上了。
+     *
+     * "已授予通知使用权"只代表系统设置里勾了这个应用，不代表服务已连接——
+     * 进程被清理、服务崩溃都会导致没连上，此时所有通知都收不到。
+     * 只有 onListenerConnected 回调过才说明链路通了。
+     */
+    @Volatile
+    private var connected = false
+
+    fun markConnected(value: Boolean) {
+        connected = value
+    }
+
+    fun isConnected(): Boolean = connected
+
+    /** 自检：直接写一条记录，验证"写入 -> 读取"这段链路本身是否正常。 */
+    fun selfTest(context: Context) {
+        val record = JSONObject().apply {
+            put("pkg", "self-test")
+            put("title", "自检记录")
+            put("text", "能看到这条说明落盘与读取正常")
+            put("at", System.currentTimeMillis())
+            put("amountFound", false)
+            put("accepted", false)
+        }
+        append(context, record)
+    }
+
+
     fun isEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_ENABLED, false)
 

@@ -10,6 +10,14 @@ import android.service.notification.StatusBarNotification
  * 也不需要前台服务或常驻进程。所有过滤与落盘逻辑在 [NotificationProbe] 里。
  */
 class NotificationProbeService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        NotificationProbe.markConnected(true)
+    }
+
+    override fun onListenerDisconnected() {
+        NotificationProbe.markConnected(false)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val safe = sbn ?: return
         try {

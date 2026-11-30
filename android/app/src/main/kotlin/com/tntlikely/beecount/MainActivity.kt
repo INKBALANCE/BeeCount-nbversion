@@ -275,6 +275,11 @@ class MainActivity: FlutterFragmentActivity() {
                         NotificationProbe.openPermissionSettings(this)
                         result.success(true)
                     }
+                    "isConnected" -> result.success(NotificationProbe.isConnected())
+                    "selfTest" -> {
+                        NotificationProbe.selfTest(this)
+                        result.success(true)
+                    }
                     "isEnabled" -> result.success(NotificationProbe.isEnabled(this))
                     "setEnabled" -> {
                         NotificationProbe.setEnabled(this, call.argument<Boolean>("enabled") ?: false)

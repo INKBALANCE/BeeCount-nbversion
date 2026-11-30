@@ -26,6 +26,21 @@ class NotificationProbeService {
     await _channel.invokeMethod('openPermissionSettings');
   }
 
+  /// 系统是否真的把监听服务绑上了。
+  ///
+  /// 权限开关打开 ≠ 服务已连接：进程被清理或服务崩溃都会导致没连上，
+  /// 那种情况下所有通知都收不到，记录永远是 0。
+  static Future<bool> isConnected() async {
+    if (!isSupported) return false;
+    return await _channel.invokeMethod<bool>('isConnected') ?? false;
+  }
+
+  /// 自检：直接写一条记录，验证落盘 -> 读取链路本身是否正常。
+  static Future<void> selfTest() async {
+    if (!isSupported) return;
+    await _channel.invokeMethod('selfTest');
+  }
+
   static Future<bool> isEnabled() async {
     if (!isSupported) return false;
     return await _channel.invokeMethod<bool>('isEnabled') ?? false;
@@ -100,6 +115,7 @@ class NotificationProbeRecord {
   String get sourceLabel => switch (packageName) {
         'com.tencent.mm' => '微信',
         'com.eg.android.AlipayGphone' => '支付宝',
+        'self-test' => '自检',
         _ => packageName,
       };
 }
