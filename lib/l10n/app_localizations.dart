@@ -18285,6 +18285,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recurring bills are generated when you open the app. Turn on the daily reminder so you never miss a new entry.'**
   String get recurringReminderNote;
+
+  /// No description provided for @importDuplicateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates detected'**
+  String get importDuplicateTitle;
+
+  /// No description provided for @importDuplicateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries already exist in this ledger (same day, type and amount) and will be skipped. {remaining} entries will be imported.'**
+  String importDuplicateBody(Object count, Object remaining);
+
+  /// No description provided for @importDuplicateSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip duplicates and continue'**
+  String get importDuplicateSkip;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

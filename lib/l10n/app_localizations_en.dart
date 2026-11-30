@@ -9766,4 +9766,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recurringReminderNote => 'Recurring bills are generated when you open the app. Turn on the daily reminder so you never miss a new entry.';
+
+  @override
+  String get importDuplicateTitle => 'Duplicates detected';
+
+  @override
+  String importDuplicateBody(Object count, Object remaining) {
+    return '$count entries already exist in this ledger (same day, type and amount) and will be skipped. $remaining entries will be imported.';
+  }
+
+  @override
+  String get importDuplicateSkip => 'Skip duplicates and continue';
 }

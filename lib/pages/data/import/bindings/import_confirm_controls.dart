@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../providers.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import '../../../../data/db.dart' as schema;
+import '../../../../data/repositories/base_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/import/csv_parser.dart';
 import '../../../../utils/category_utils.dart';
@@ -341,9 +343,10 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     final ledgerCurrency = currentLedger?.currency ?? 'CNY';
 
     final dataStart = widget.hasHeader ? (headerRow + 1) : 0;
-    final total = rows.length - dataStart;
+    // 去重后实际要写库的条数（在下面 _dropDuplicates 之后更新）
+    var total = rows.length - dataStart;
     final Map<String, int> skippedTypes = {};
-    late final ImportData importData;
+    late ImportData importData;
     try {
       final raw = _buildImportDataFromCsv(
         rows: rows,
@@ -393,6 +396,73 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
         return;
       }
       importData = plan.data;
+
+      // 去重：账单导入天然会重复——同一个月的账单导两次、或者先用
+      // 通知/手动记过再导账单。与账本已有记录按「同一天 + 同类型 + 同金额」
+      // 比对，命中的直接跳过（宁可漏判让你手动删，也不误判吞掉真实消费）。
+      final dedup = await _dropDuplicates(
+        repo: repo,
+        ledgerId: ledgerId,
+        transactions: importData.transactions,
+      );
+      if (!mounted) return;
+      if (dedup.duplicates.isNotEmpty) {
+        final l = AppLocalizations.of(context);
+        final proceed = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => BeeDialog(
+                  showClose: false,
+                  title: Text(l.importDuplicateTitle),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l.importDuplicateBody(dedup.duplicates.length,
+                            dedup.kept.length)),
+                        const SizedBox(height: 12),
+                        // 只列前 5 条示例，够判断即可，避免长列表撑爆弹窗
+                        for (final t in dedup.duplicates.take(5))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              '${DateFormat('MM-dd').format(t.happenedAt)}  '
+                              '${t.type == 'income' ? '+' : '-'}'
+                              '${t.amount.toStringAsFixed(2)}'
+                              '${t.note == null ? '' : '  ${t.note}'}',
+                              style: TextStyle(
+                                  fontSize: 12, color: Theme.of(context).hintColor),
+                            ),
+                          ),
+                        if (dedup.duplicates.length > 5)
+                          Text('…', style: TextStyle(color: Theme.of(context).hintColor)),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    BeeButton(
+                        label: AppLocalizations.of(ctx).commonCancel,
+                        kind: BeeButtonKind.secondary,
+                        onPressed: () => Navigator.pop(ctx, false)),
+                    BeeButton(
+                        label: AppLocalizations.of(ctx).importDuplicateSkip,
+                        onPressed: () => Navigator.pop(ctx, true)),
+                  ],
+                ));
+        if (!mounted) return;
+        if (proceed != true) {
+          setState(() => importing = false);
+          return;
+        }
+        importData = ImportData(
+          accounts: importData.accounts,
+          categories: importData.categories,
+          tags: importData.tags,
+          transactions: dedup.kept,
+          ledgerName: importData.ledgerName,
+          currency: importData.currency,
+        );
+      }
     } catch (error) {
       if (mounted) {
         setState(() => importing = false);
@@ -402,6 +472,8 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       }
       return;
     }
+    total = importData.transactions.length;
+
     // 初始化全局进度
     container.read(importProgressProvider.notifier).state = ImportProgress(
       running: true,
@@ -979,6 +1051,73 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
 }
 
 // isolate 入口函数：在后台解析 CSV 文本
+/// 去重结果：kept 是真正要写库的，duplicates 命中已有记录的。
+class _DedupOutcome {
+  const _DedupOutcome(this.kept, this.duplicates);
+  final List<ImportTransaction> kept;
+  final List<ImportTransaction> duplicates;
+}
+
+  /// 与账本已有记录比对，剔除重复项。
+  ///
+  /// 判据：同一自然日 + 相同收支方向 + 金额相等（按分取整）。
+  /// 刻意不做模糊匹配——账单里的备注是对方名称、手动记账写的是自己的话，
+  /// 两者永远对不上，加进判据反而会让去重失效。
+  ///
+  /// 已知局限：同一天同一笔金额发生两次（例如连着买两瓶水）会被判成重复，
+  /// 少记一笔。这个方向是刻意选的：宁可让你从账单里补一笔，也不要静默吞掉
+  /// 真实消费。
+  Future<_DedupOutcome> _dropDuplicates({
+    required BaseRepository repo,
+    required int ledgerId,
+    required List<ImportTransaction> transactions,
+  }) async {
+    if (transactions.isEmpty) {
+      return const _DedupOutcome([], []);
+    }
+    final days = transactions.map((t) => t.happenedAt).toList()..sort();
+    final start = DateTime(days.first.year, days.first.month, days.first.day);
+    final last = days.last;
+    final end = DateTime(last.year, last.month, last.day, 23, 59, 59);
+
+    // 用「计数」而不是「集合」：同一天同金额可能真的发生多笔（连着买两瓶水），
+    // 已有 2 笔时就该抵消 2 条导入记录，集合会把多余的那条当成重复漏掉。
+    final remaining = <String, int>{};
+    try {
+      final existing = await repo.getTransactionsByLedgerInRange(
+        ledgerId: ledgerId,
+        start: start,
+        end: end,
+      );
+      for (final t in existing) {
+        final key = _dedupKey(t.happenedAt, t.type, t.amount);
+        remaining[key] = (remaining[key] ?? 0) + 1;
+      }
+    } catch (_) {
+      // 查询失败就不拦截——去重是优化项，不能因为它让导入整个失败
+      return _DedupOutcome(transactions, const []);
+    }
+
+    final kept = <ImportTransaction>[];
+    final duplicates = <ImportTransaction>[];
+    for (final t in transactions) {
+      final key = _dedupKey(t.happenedAt, t.type, t.amount);
+      final left = remaining[key] ?? 0;
+      if (left > 0) {
+        remaining[key] = left - 1;
+        duplicates.add(t);
+      } else {
+        kept.add(t);
+      }
+    }
+    return _DedupOutcome(kept, duplicates);
+  }
+
+  String _dedupKey(DateTime at, String type, double amount) {
+    final cents = (amount * 100).round();
+    return '${at.year}-${at.month}-${at.day}|$type|$cents';
+  }
+
 List<List<String>> _parseRowsIsolate(String input) {
   return CsvParser.parse(input);
 }

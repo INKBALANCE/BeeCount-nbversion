@@ -4485,5 +4485,8 @@
   "recurringWorkdayTagSkip": "仅工作日",
   "recurringWorkdayTagShift": "遇节假日顺延",
   "reminderStatusOn": "每天 {time} · 已开启",
-  "recurringReminderNote": "周期账单会在打开应用时自动补齐。开启每日提醒，新的账单不会漏看。"
+  "recurringReminderNote": "周期账单会在打开应用时自动补齐。开启每日提醒，新的账单不会漏看。",
+  "importDuplicateTitle": "检测到重复记录",
+  "importDuplicateBody": "{count} 条记录与账本已有记录重复（同一天、同类型、同金额），将被跳过。剩余 {remaining} 条可以导入。",
+  "importDuplicateSkip": "跳过重复并继续"
 }

@@ -9766,4 +9766,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recurringReminderNote => '반복 청구서는 앱을 열 때 자동으로 생성됩니다. 매일 알림을 켜면 새 내역을 놓치지 않습니다.';
+
+  @override
+  String get importDuplicateTitle => '중복 기록 발견';
+
+  @override
+  String importDuplicateBody(Object count, Object remaining) {
+    return '$count건이 장부의 기존 기록과 중복됩니다(같은 날짜·유형·금액). 해당 항목은 건너뜁니다. 나머지 $remaining건을 가져옵니다.';
+  }
+
+  @override
+  String get importDuplicateSkip => '중복 건너뛰고 계속';
 }

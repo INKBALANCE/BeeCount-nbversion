@@ -10220,4 +10220,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recurringReminderNote => 'Регулярные счета создаются при открытии приложения. Включите ежедневное напоминание, чтобы не пропустить новые записи.';
+
+  @override
+  String get importDuplicateTitle => 'Найдены дубликаты';
+
+  @override
+  String importDuplicateBody(Object count, Object remaining) {
+    return 'Записей, совпадающих с уже существующими (тот же день, тип и сумма): $count. Они будут пропущены. Будет импортировано: $remaining.';
+  }
+
+  @override
+  String get importDuplicateSkip => 'Пропустить дубликаты';
 }

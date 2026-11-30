@@ -3803,5 +3803,8 @@
   "recurringWorkdayTagSkip": "僅工作日",
   "recurringWorkdayTagShift": "遇節假日順延",
   "reminderStatusOn": "每天 {time} · 已開啟",
-  "recurringReminderNote": "週期帳單會在開啟應用時自動補齊。開啟每日提醒，新的帳單不會漏看。"
+  "recurringReminderNote": "週期帳單會在開啟應用時自動補齊。開啟每日提醒，新的帳單不會漏看。",
+  "importDuplicateTitle": "偵測到重複記錄",
+  "importDuplicateBody": "{count} 筆記錄與帳本已有記錄重複（同一天、同類型、同金額），將被跳過。剩餘 {remaining} 筆可以匯入。",
+  "importDuplicateSkip": "跳過重複並繼續"
 }

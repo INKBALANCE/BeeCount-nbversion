@@ -9728,6 +9728,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recurringReminderNote => '周期账单会在打开应用时自动补齐。开启每日提醒，新的账单不会漏看。';
+
+  @override
+  String get importDuplicateTitle => '检测到重复记录';
+
+  @override
+  String importDuplicateBody(Object count, Object remaining) {
+    return '$count 条记录与账本已有记录重复（同一天、同类型、同金额），将被跳过。剩余 $remaining 条可以导入。';
+  }
+
+  @override
+  String get importDuplicateSkip => '跳过重复并继续';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -19286,4 +19297,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recurringReminderNote => '週期帳單會在開啟應用時自動補齊。開啟每日提醒，新的帳單不會漏看。';
+
+  @override
+  String get importDuplicateTitle => '偵測到重複記錄';
+
+  @override
+  String importDuplicateBody(Object count, Object remaining) {
+    return '$count 筆記錄與帳本已有記錄重複（同一天、同類型、同金額），將被跳過。剩餘 $remaining 筆可以匯入。';
+  }
+
+  @override
+  String get importDuplicateSkip => '跳過重複並繼續';
 }
