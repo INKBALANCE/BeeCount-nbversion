@@ -48,7 +48,6 @@ object NotificationProbe {
         "¥", "￥", "元", "支付成功", "交易",
     )
 
-    private val AMOUNT_REGEX = Regex("""(?:¥|￥)?\s*(\d{1,7}(?:\.\d{1,2})?)\s*元?""")
 
     // ---------- 状态 ----------
 
@@ -195,7 +194,10 @@ object NotificationProbe {
         // 银行/支付 App 出于安全，后台时可能只发占位文案（正文为空），
         // 这种情况要单独标记出来，否则用户会以为"没收到"
         val emptyContent = title.isBlank() && text.isBlank()
-        val hasAmount = AMOUNT_REGEX.containsMatchIn(joined)
+
+        // 结构化解析放在 NotificationParser，规则全部来自真实样本
+        val parsed = NotificationParser.parse(title, text)
+        val hasAmount = parsed.amount != null
         val looksLikePayment = hasAmount || PAY_HINTS.any { joined.contains(it) }
 
         val record = JSONObject().apply {
@@ -207,6 +209,13 @@ object NotificationProbe {
             put("accepted", looksLikePayment)
             put("channel", sbn.notification?.channelId ?: "")
             put("empty", emptyContent)
+            // 解析结果（供调试页核对准确率，也是后续自动入账的输入）
+            put("amount", parsed.amount)
+            put("direction", parsed.direction)
+            put("cardTail", parsed.cardTail)
+            put("channelHint", parsed.channelHint)
+            put("folded", parsed.foldedCount)
+            put("cleaned", clip(parsed.cleanedText))
         }
         append(context, record)
     }
@@ -263,6 +272,12 @@ object NotificationProbe {
                             "accepted" to json.optBoolean("accepted"),
                             "channel" to json.optString("channel"),
                             "empty" to json.optBoolean("empty"),
+                            "amount" to if (json.isNull("amount")) null else json.optDouble("amount"),
+                            "direction" to json.optString("direction"),
+                            "cardTail" to json.optString("cardTail"),
+                            "channelHint" to json.optString("channelHint"),
+                            "folded" to json.optInt("folded"),
+                            "cleaned" to json.optString("cleaned"),
                         )
                     )
                 } catch (_: Exception) {

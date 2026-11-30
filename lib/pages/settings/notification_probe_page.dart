@@ -271,15 +271,17 @@ class _NotificationProbePageState extends State<NotificationProbePage>
                       style: muted, overflow: TextOverflow.ellipsis)),
             ],
             const Spacer(),
-            if (record.empty)
+            if (record.isParsed)
+              _chip('已解析', const Color(0xFF2E7D32))
+            else if (record.empty)
               _chip('无正文', const Color(0xFFC62828))
-            else if (record.amountFound)
-              _chip('含金额', const Color(0xFF2E7D32))
             else if (record.accepted)
-              _chip('疑似支付', const Color(0xFF1565C0))
+              _chip('待人工', const Color(0xFFF9A825))
             else
               _chip('已丢弃', Theme.of(context).hintColor),
           ]),
+          const SizedBox(height: 8),
+          _parsedLine(record, muted),
           if (record.empty) ...[
             const SizedBox(height: 6),
             Text('收到了通知，但 App 没有下发正文（可能被系统隐藏或只发了占位文案）',
@@ -299,6 +301,49 @@ class _NotificationProbePageState extends State<NotificationProbePage>
         ]),
       ),
     );
+  }
+
+  /// 把解析结果摊开显示：金额 / 方向 / 卡尾号 / 渠道。
+  /// 这一行是判断"解析准不准"的唯一依据，也是后续自动入账的输入预览。
+  Widget _parsedLine(NotificationProbeRecord record, TextStyle muted) {
+    final amount = record.amount;
+    if (amount == null) {
+      return Row(children: [
+        _chip('无法解析', const Color(0xFFC62828)),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Text('没有可识别的金额，这类通知只能手动记',
+                style: muted, overflow: TextOverflow.ellipsis)),
+      ]);
+    }
+    final sign = record.isIncome
+        ? '+'
+        : record.isExpense
+            ? '-'
+            : '';
+    final color = record.isIncome
+        ? const Color(0xFFC62828) // 收入红（国内习惯：红涨）
+        : record.isExpense
+            ? const Color(0xFF2E7D32)
+            : Theme.of(context).hintColor;
+    final extras = <String>[
+      if (record.cardTail.isNotEmpty) '卡${record.cardTail}',
+      if (record.channelHint.isNotEmpty) record.channelHint,
+      if (record.folded > 1) '折叠${record.folded}条(前${record.folded - 1}条已丢失)',
+    ];
+    return Row(children: [
+      Text('$sign¥${amount.toStringAsFixed(2)}',
+          style: TextStyle(
+              fontSize: 16, fontWeight: FontWeight.w600, color: color)),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          extras.isEmpty ? (record.isIncome ? '收入' : '支出') : extras.join(' · '),
+          style: muted,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ]);
   }
 
   Widget _chip(String label, Color color) => Container(

@@ -125,6 +125,12 @@ class NotificationProbeRecord {
     required this.accepted,
     this.channel = '',
     this.empty = false,
+    this.amount,
+    this.direction = 'unknown',
+    this.cardTail = '',
+    this.channelHint = '',
+    this.folded = 0,
+    this.cleaned = '',
   });
 
   final String packageName;
@@ -142,6 +148,30 @@ class NotificationProbeRecord {
   /// 收到了通知但正文为空（App 只发了占位文案）。这种情况无法解析金额，需要人工补。
   final bool empty;
 
+  /// 解析出的金额，null = 无法确定（如"您有1条消息"这类占位通知）。
+  final double? amount;
+
+  /// income / expense / unknown
+  final String direction;
+
+  /// 银行卡尾号（4 位），可用于自动匹配账户。
+  final String cardTail;
+
+  /// 渠道提示（财付通 / 支付宝 / 云闪付…），用于判断分类。
+  final String channelHint;
+
+  /// 微信折叠了几条。>1 表示前面还有 N-1 条内容拿不到，会漏账。
+  final int folded;
+
+  /// 剥掉折叠前缀后的正文。
+  final String cleaned;
+
+  bool get isIncome => direction == 'income';
+  bool get isExpense => direction == 'expense';
+
+  /// 是否解析成功（拿到金额且方向明确）。
+  bool get isParsed => amount != null && direction != 'unknown';
+
   factory NotificationProbeRecord.fromMap(Map<dynamic, dynamic> map) {
     final millis = (map['at'] as num?)?.toInt() ?? 0;
     return NotificationProbeRecord(
@@ -153,6 +183,12 @@ class NotificationProbeRecord {
       accepted: map['accepted'] == true,
       channel: '${map['channel'] ?? ''}',
       empty: map['empty'] == true,
+      amount: (map['amount'] as num?)?.toDouble(),
+      direction: '${map['direction'] ?? 'unknown'}',
+      cardTail: '${map['cardTail'] ?? ''}',
+      channelHint: '${map['channelHint'] ?? ''}',
+      folded: (map['folded'] as num?)?.toInt() ?? 0,
+      cleaned: '${map['cleaned'] ?? ''}',
     );
   }
 
