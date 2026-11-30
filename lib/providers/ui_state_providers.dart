@@ -19,6 +19,7 @@ import '../data/db.dart';
 import '../utils/month_range.dart';
 import '../services/data/recurring_transaction_service.dart';
 import '../services/data/workday_calendar_sync.dart';
+import '../services/automation/notification_auto_importer.dart';
 import '../services/billing/post_processor.dart';
 import '../services/system/logger_service.dart';
 import '../ai/providers/ai_constants.dart';
@@ -262,6 +263,16 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       }
       logger.info(tag,
           '周期交易生成完成: ${DateTime.now().difference(stepTime).inMilliseconds}ms');
+
+      // 通知日志补记（配置未开启时内部直接返回）
+      try {
+        await NotificationAutoImporter.run(
+          repo: ref.read(repositoryProvider),
+          ledgerId: ref.read(currentLedgerIdProvider),
+        );
+      } catch (e) {
+        logger.warning(tag, '通知日志补记失败，已忽略', e);
+      }
     } catch (e, stackTrace) {
       logger.error(tag, '周期交易生成失败', e, stackTrace);
     }

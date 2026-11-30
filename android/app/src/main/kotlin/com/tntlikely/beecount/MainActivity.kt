@@ -305,6 +305,11 @@ class MainActivity: FlutterFragmentActivity() {
                         NotificationProbe.clearRecords(this)
                         result.success(true)
                     }
+                    "removeRecords" -> {
+                        val ids = call.argument<List<String>>("ids") ?: emptyList()
+                        NotificationProbe.removeRecords(this, ids)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }

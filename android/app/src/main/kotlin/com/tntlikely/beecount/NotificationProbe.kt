@@ -13,20 +13,10 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * C-0 探针：只采样、不记账。
+ * 通知采样与队列。
  *
- * 目的：在真实设备上确认微信/支付宝的支付通知里到底有没有可解析的金额与商户，
- * 验证完再决定要不要做「通知监听自动入账」。所以在拿到样本之前，这里的任何解析
- * 结果都不写进账本，只落一个独立的采样文件，供调试页查看。
- *
- * 隐私边界（硬约束，改动时不要放宽）：
- * 1. 只处理用户勾选过的包名（见 [allowedPackages]，默认微信/支付宝，可在设置页增减），
- *    其余通知在入口直接 return，不解析、不落盘、不打日志。
- *    系统给的是全量授权，过滤只能靠这里。
- * 2. 只取 title / text / 包名 / 时间，不碰 extras 里的图片、图标、模板。
- * 3. 正文截断到 [MAX_TEXT]，避免把整段聊天内容存下来。
- * 4. 数据只写应用私有目录，不上传；调试页可一键清空。
- * 5. 默认关闭，用户在设置页显式打开才生效。
+ * 隐私约束：只处理用户在设置页勾选过的包名，其余在入口直接 return（不解析、不落盘）。
+ * 只取 title/text/包名/时间，正文截断，数据留在私有目录。
  */
 object NotificationProbe {
     /** 默认只监听这两个包；用户可在「允许监听的 App」里增减（如加入银行 App）。 */
@@ -201,6 +191,8 @@ object NotificationProbe {
         val looksLikePayment = hasAmount || PAY_HINTS.any { joined.contains(it) }
 
         val record = JSONObject().apply {
+            // 唯一 id：Dart 侧入账成功后按 id 把这条从日志里删掉
+            put("id", java.util.UUID.randomUUID().toString())
             put("pkg", pkg)
             put("title", clip(title))
             put("text", clip(text))
@@ -264,6 +256,7 @@ object NotificationProbe {
                     val json = JSONObject(line)
                     result.add(
                         mapOf(
+                            "id" to json.optString("id"),
                             "pkg" to json.optString("pkg"),
                             "title" to json.optString("title"),
                             "text" to json.optString("text"),
@@ -287,6 +280,27 @@ object NotificationProbe {
         }
         result.sortByDescending { (it["at"] as? Long) ?: 0L }
         return result
+    }
+
+    /** 删除指定 id 的记录（入账成功后调用），其余保留。 */
+    fun removeRecords(context: Context, ids: List<String>) {
+        if (ids.isEmpty()) return
+        try {
+            val file = file(context)
+            if (!file.exists()) return
+            val drop = ids.toSet()
+            val kept = file.readLines().filter { line ->
+                if (line.isBlank()) return@filter false
+                val id = try {
+                    JSONObject(line).optString("id")
+                } catch (_: Exception) {
+                    ""
+                }
+                id.isNotEmpty() && !drop.contains(id)
+            }
+            file.writeText(kept.joinToString("\n") + if (kept.isEmpty()) "" else "\n")
+        } catch (_: Exception) {
+        }
     }
 
     fun clearRecords(context: Context) {

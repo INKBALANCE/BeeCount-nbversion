@@ -48,8 +48,8 @@ class AutomationPage extends ConsumerWidget {
               const BeeDivider(),
               // C-0 探针：验证「通知监听自动入账」是否可行，验证完移除或正式化
               BeeMenuRow(
-                  title: '通知采样探针（实验）',
-                  subtitle: '确认微信/支付宝通知能否解析出金额，只采样不记账',
+                  title: '通知记账',
+                  subtitle: '从银行、支付宝通知自动记一笔',
                   leading: const BeeLineIcon('Sparkles'),
                   onTap: () => open(const NotificationProbePage())),
             ])),

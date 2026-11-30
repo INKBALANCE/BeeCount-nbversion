@@ -113,10 +113,17 @@ class NotificationProbeService {
     if (!isSupported) return;
     await _channel.invokeMethod('clear');
   }
+
+  /// 删除指定记录（入账成功后调用），其余保留。
+  static Future<void> removeRecords(List<String> ids) async {
+    if (!isSupported || ids.isEmpty) return;
+    await _channel.invokeMethod('removeRecords', {'ids': ids});
+  }
 }
 
 class NotificationProbeRecord {
   const NotificationProbeRecord({
+    this.id = '',
     required this.packageName,
     required this.title,
     required this.text,
@@ -133,6 +140,8 @@ class NotificationProbeRecord {
     this.cleaned = '',
   });
 
+  /// 记录唯一 id，入账成功后按 id 从日志删除。
+  final String id;
   final String packageName;
   final String title;
   final String text;
@@ -175,6 +184,7 @@ class NotificationProbeRecord {
   factory NotificationProbeRecord.fromMap(Map<dynamic, dynamic> map) {
     final millis = (map['at'] as num?)?.toInt() ?? 0;
     return NotificationProbeRecord(
+      id: '${map['id'] ?? ''}',
       packageName: '${map['pkg'] ?? ''}',
       title: '${map['title'] ?? ''}',
       text: '${map['text'] ?? ''}',

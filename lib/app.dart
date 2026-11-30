@@ -32,6 +32,7 @@ import 'services/platform/app_link_service.dart';
 import 'services/platform/quick_actions_service.dart';
 import 'services/billing/post_processor.dart';
 import 'services/data/recurring_transaction_service.dart';
+import 'services/automation/notification_auto_importer.dart';
 import 'services/system/logger_service.dart';
 import 'services/security/app_lock_service.dart';
 import 'providers/security_providers.dart';
@@ -743,12 +744,32 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _checkAppLockOnResume();
       // 跨自然日切回前台时自动补扫到期周期账单（解决常驻后台不冷启动不触发问题）
       unawaited(_scanRecurringOnResumeIfNeeded());
+      // 回到前台时把通知日志里已解析的记录补记进账本
+      unawaited(_drainNotificationLog());
       final sync = ref.read(syncServiceProvider);
       if (sync is SyncEngine) unawaited(sync.retryPendingRecurring());
       // 当app从后台恢复到前台时，更新小组件数据
       _updateWidget();
       // 前台稳定后认领待处理深链(冷启动/主题变更重建后,在最终页面树上打开)
       _drainPendingDeepLink(trigger: 'resumed');
+    }
+  }
+
+  /// 把通知日志里"解析成功但还没入账"的记录写进当前账本。
+  /// 失败不影响任何其它逻辑，只写日志。
+  Future<void> _drainNotificationLog() async {
+    if (!mounted) return;
+    if (ref.read(appInitStateProvider) != AppInitState.ready) return;
+    try {
+      final report = await NotificationAutoImporter.run(
+        repo: ref.read(repositoryProvider),
+        ledgerId: ref.read(currentLedgerIdProvider),
+      );
+      if (!mounted || report.imported == 0) return;
+      ref.read(statsRefreshProvider.notifier).state++;
+      await _updateWidget();
+    } catch (_) {
+      // 通知入账是附加能力，任何异常都不能影响主流程
     }
   }
 
