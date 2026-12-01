@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/maintenance.dart';
@@ -53,18 +57,35 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
       .toList()
       .reversed
       .toList();
+  /// 导出日志。
+  ///
+  /// 不再直接分享长文本：上千条日志拼成的字符串走 ACTION_SEND 容易触发
+  /// Binder 传输上限，或被 ROM 静默吞掉（表现为"点了没反应"）。
+  /// 改为落临时文件后分享文件，跨应用更稳，也能直接用文件管理器取出。
   Future<void> _export() async {
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
-      // Preserve the original platform sharing contract and complete-log scope.
-      // ignore: deprecated_member_use
-      await Share.share(_logger.exportAsText(), subject: 'BeeCount 日志导出');
-    } catch (_) {
+      final text = _logger.exportAsText();
+      if (text.trim().isEmpty) {
+        if (mounted) {
+          showBeeToast(context, '没有日志可导出', tone: BeeTone.warning);
+        }
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      final file = File('${dir.path}/beecount_log_$stamp.txt');
+      await file.writeAsString(text, flush: true);
+
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'text/plain')],
+        subject: 'BeeCount 日志导出',
+      ));
+    } catch (e) {
+      _logger.error('LogCenter', '导出日志失败', e);
       if (mounted) {
-        showBeeToast(
-            context, AppLocalizations.of(context).logCenterExportFailed,
-            tone: BeeTone.error);
+        showBeeToast(context, '导出失败：$e', tone: BeeTone.error);
       }
     } finally {
       if (mounted) setState(() => _exporting = false);

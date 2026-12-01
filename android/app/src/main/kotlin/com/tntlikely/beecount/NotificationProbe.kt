@@ -51,11 +51,51 @@ object NotificationProbe {
     @Volatile
     private var connected = false
 
+    /** 最近一次收到通知的时间。兜住"进程被冻结后回调不再触发"导致的假未连接。 */
+    @Volatile
+    private var lastEventAt: Long = 0L
+
+    private const val LIVENESS_WINDOW_MS = 10 * 60 * 1000L
+
     fun markConnected(value: Boolean) {
         connected = value
+        LoggerPlugin.info("NotificationProbe", if (value) "监听服务已连接" else "监听服务已断开")
     }
 
-    fun isConnected(): Boolean = connected
+    /**
+     * 连接状态 = 回调标记 或 最近 10 分钟收到过通知。
+     * 只信回调标记会假阴性：鸿蒙冻结进程后系统侧绑定仍在，恢复时
+     * onListenerConnected 不会重新触发，标记永远 false。
+     */
+    fun isConnected(): Boolean {
+        if (connected) return true
+        return lastEventAt > 0 && System.currentTimeMillis() - lastEventAt < LIVENESS_WINDOW_MS
+    }
+
+    fun lastEventTimestamp(): Long = lastEventAt
+
+    /** 主动请求系统重新绑定。返回是否调用成功（不代表立即连上）。 */
+    fun rebind(context: Context, reason: String): Boolean {
+        return try {
+            NotificationListenerService.requestRebind(
+                ComponentName(context, NotificationProbeService::class.java)
+            )
+            LoggerPlugin.info("NotificationProbe", "requestRebind 成功（$reason）")
+            true
+        } catch (e: Exception) {
+            LoggerPlugin.warning("NotificationProbe", "requestRebind 失败（$reason）：${e.message}")
+            false
+        }
+    }
+
+    /** 诊断信息，日志与界面共用。 */
+    fun diagnostics(context: Context): Map<String, Any?> = mapOf(
+        "connected" to isConnected(),
+        "permission" to isPermissionGranted(context),
+        "enabled" to isEnabled(context),
+        "lastEventAt" to lastEventAt,
+        "allowedCount" to allowedPackages(context).size,
+    )
 
     /** 当前允许监听的包名集合；从未设置过时返回默认值。 */
     fun allowedPackages(context: Context): Set<String> {
@@ -129,7 +169,7 @@ object NotificationProbe {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
-        if (enabled) requestRebind(context)
+        if (enabled) rebind(context, "启用采集")
     }
 
     /** 是否已被授予"通知使用权"。 */
@@ -150,17 +190,6 @@ object NotificationProbe {
         context.startActivity(intent)
     }
 
-    /** 授权后让系统立即绑定服务，不必等重启。 */
-    fun requestRebind(context: Context) {
-        try {
-            NotificationListenerService.requestRebind(
-                ComponentName(context, NotificationProbeService::class.java)
-            )
-        } catch (_: Exception) {
-            // 未授权时会抛异常，忽略即可
-        }
-    }
-
     // ---------- 采样 ----------
 
     fun record(context: Context, sbn: StatusBarNotification) {
@@ -168,6 +197,7 @@ object NotificationProbe {
         val pkg = sbn.packageName ?: return
         // 用户白名单之外的包名在这里就结束：不解析、不落盘
         if (pkg !in allowedPackages(context)) return
+        lastEventAt = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis()
 
         val extras = sbn.notification?.extras ?: return
         val title = firstNonEmpty(
@@ -194,6 +224,8 @@ object NotificationProbe {
             // 唯一 id：Dart 侧入账成功后按 id 把这条从日志里删掉
             put("id", java.util.UUID.randomUUID().toString())
             put("pkg", pkg)
+            // 应用名用系统标签（"中国银行"），比硬编码包名映射准
+            put("appLabel", appLabel(context, pkg))
             put("title", clip(title))
             put("text", clip(text))
             put("at", sbn.postTime)
@@ -210,6 +242,11 @@ object NotificationProbe {
             put("cleaned", clip(parsed.cleanedText))
         }
         append(context, record)
+
+        LoggerPlugin.debug(
+            "NotificationProbe",
+            "解析 $pkg 金额=${parsed.amount} 方向=${parsed.direction} 卡=${parsed.cardTail} 渠道=${parsed.channelHint}"
+        )
     }
 
     private fun clip(value: String): String =
@@ -258,6 +295,7 @@ object NotificationProbe {
                         mapOf(
                             "id" to json.optString("id"),
                             "pkg" to json.optString("pkg"),
+                            "appLabel" to json.optString("appLabel"),
                             "title" to json.optString("title"),
                             "text" to json.optString("text"),
                             "at" to json.optLong("at"),
@@ -327,6 +365,13 @@ object NotificationProbe {
             "accepted" to records.count { it["accepted"] == true },
             "withAmount" to records.count { it["amountFound"] == true },
         )
+    }
+
+    private fun appLabel(context: Context, pkg: String): String = try {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        ""
     }
 
     private fun file(context: Context) = File(context.filesDir, FILE_NAME)

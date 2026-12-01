@@ -35,6 +35,26 @@ class NotificationProbeService {
     return await _channel.invokeMethod<bool>('isConnected') ?? false;
   }
 
+  /// 主动请求系统重新绑定监听服务。返回是否调用成功（不代表立即连上）。
+  static Future<bool> rebind() async {
+    if (!isSupported) return false;
+    return await _channel.invokeMethod<bool>('rebind') ?? false;
+  }
+
+  /// 打开应用的系统设置页（用于引导开启自启动 / 电池优化白名单）。
+  static Future<void> openAppSettings() async {
+    if (!isSupported) return;
+    await const MethodChannel('notification_channel')
+        .invokeMethod('openAppSettings');
+  }
+
+  /// 诊断信息：连接/权限/开关/最近事件时间。
+  static Future<Map<String, dynamic>> diagnostics() async {
+    if (!isSupported) return const {};
+    final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>('diagnostics');
+    return raw?.map((k, v) => MapEntry('$k', v)) ?? const {};
+  }
+
   /// 自检：直接写一条记录，验证落盘 -> 读取链路本身是否正常。
   static Future<void> selfTest() async {
     if (!isSupported) return;
@@ -124,6 +144,7 @@ class NotificationProbeService {
 class NotificationProbeRecord {
   const NotificationProbeRecord({
     this.id = '',
+    this.appLabel = '',
     required this.packageName,
     required this.title,
     required this.text,
@@ -142,6 +163,9 @@ class NotificationProbeRecord {
 
   /// 记录唯一 id，入账成功后按 id 从日志删除。
   final String id;
+
+  /// 应用名（原生侧取 PackageManager 标签，如"中国银行"）。
+  final String appLabel;
   final String packageName;
   final String title;
   final String text;
@@ -185,6 +209,7 @@ class NotificationProbeRecord {
     final millis = (map['at'] as num?)?.toInt() ?? 0;
     return NotificationProbeRecord(
       id: '${map['id'] ?? ''}',
+      appLabel: '${map['appLabel'] ?? ''}',
       packageName: '${map['pkg'] ?? ''}',
       title: '${map['title'] ?? ''}',
       text: '${map['text'] ?? ''}',
@@ -203,12 +228,15 @@ class NotificationProbeRecord {
   }
 
   /// 用于界面展示的来源简称。
-  String get sourceLabel => switch (packageName) {
-        'com.tencent.mm' => '微信',
-        'com.eg.android.AlipayGphone' => '支付宝',
-        'self-test' => '自检',
-        _ => packageName,
-      };
+  String get sourceLabel {
+    if (appLabel.isNotEmpty) return appLabel;
+    return switch (packageName) {
+      'com.tencent.mm' => '微信',
+      'com.eg.android.AlipayGphone' => '支付宝',
+      'self-test' => '自检',
+      _ => packageName,
+    };
+  }
 }
 
 class InstalledApp {

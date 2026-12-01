@@ -33,6 +33,7 @@ import 'services/platform/quick_actions_service.dart';
 import 'services/billing/post_processor.dart';
 import 'services/data/recurring_transaction_service.dart';
 import 'services/automation/notification_auto_importer.dart';
+import 'services/platform/notification_probe_service.dart';
 import 'services/system/logger_service.dart';
 import 'services/security/app_lock_service.dart';
 import 'providers/security_providers.dart';
@@ -744,7 +745,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _checkAppLockOnResume();
       // 跨自然日切回前台时自动补扫到期周期账单（解决常驻后台不冷启动不触发问题）
       unawaited(_scanRecurringOnResumeIfNeeded());
-      // 回到前台时把通知日志里已解析的记录补记进账本
+      // 回到前台：先确保监听服务绑定存活，再补记通知日志
+      unawaited(_ensureListenerConnected());
       unawaited(_drainNotificationLog());
       final sync = ref.read(syncServiceProvider);
       if (sync is SyncEngine) unawaited(sync.retryPendingRecurring());
@@ -753,6 +755,15 @@ class _BeeAppState extends ConsumerState<BeeApp>
       // 前台稳定后认领待处理深链(冷启动/主题变更重建后,在最终页面树上打开)
       _drainPendingDeepLink(trigger: 'resumed');
     }
+  }
+
+  /// 进程被冻结后回调可能不再触发，回前台时静默补一次 rebind。
+  Future<void> _ensureListenerConnected() async {
+    try {
+      if (!NotificationProbeService.isSupported) return;
+      if (await NotificationProbeService.isConnected()) return;
+      await NotificationProbeService.rebind();
+    } catch (_) {}
   }
 
   /// 把通知日志里"解析成功但还没入账"的记录写进当前账本。

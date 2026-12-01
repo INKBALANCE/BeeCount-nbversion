@@ -31,6 +31,7 @@ class _NotificationProbePageState
   bool _connected = false;
   bool _enabled = false;
   Set<String> _allowed = <String>{};
+  DateTime? _lastEventAt;
   List<NotificationProbeRecord> _records = const [];
   NotificationProbeStats _stats = const NotificationProbeStats(0, 0, 0);
   NotificationAutoImportConfig _config = const NotificationAutoImportConfig();
@@ -63,6 +64,8 @@ class _NotificationProbePageState
     final allowed = await NotificationProbeService.allowedPackages();
     final records = await NotificationProbeService.readRecords();
     final stats = await NotificationProbeService.stats();
+    final diagnostics = await NotificationProbeService.diagnostics();
+    final lastEventMs = (diagnostics['lastEventAt'] as num?)?.toInt() ?? 0;
     final config = await NotificationAutoImportConfig.load();
     List<Category> categories = const [];
     try {
@@ -77,6 +80,9 @@ class _NotificationProbePageState
       _allowed = allowed;
       _records = records;
       _stats = stats;
+      _lastEventAt = lastEventMs > 0
+          ? DateTime.fromMillisecondsSinceEpoch(lastEventMs)
+          : null;
       _config = config;
       _categories = categories;
       _loading = false;
@@ -92,14 +98,25 @@ class _NotificationProbePageState
     await _reload();
   }
 
+  /// 重连：请求系统重绑 -> 轮询确认 -> 仍不通就引导去重新授权。
   Future<void> _reconnect() async {
     if (!_granted) {
       await NotificationProbeService.openPermissionSettings();
       return;
     }
     await NotificationProbeService.setEnabled(true);
-    await Future<void>.delayed(const Duration(milliseconds: 800));
-    await _reload();
+    final ok = await NotificationProbeService.rebind();
+    if (!ok && mounted) {
+      showBeeToast(context, '系统拒绝了重绑请求，请重新授权', tone: BeeTone.warning);
+    }
+    for (final wait in const [300, 800, 1500]) {
+      await Future<void>.delayed(Duration(milliseconds: wait));
+      await _reload();
+      if (_connected) return;
+    }
+    if (!mounted) return;
+    showBeeToast(context, '仍未连接，试试重新打开通知使用权', tone: BeeTone.warning);
+    await NotificationProbeService.openPermissionSettings();
   }
 
   Future<void> _saveConfig(NotificationAutoImportConfig next) async {
@@ -202,6 +219,14 @@ class _NotificationProbePageState
           const SizedBox(height: 10),
           _warn(),
         ],
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => NotificationProbeService.openAppSettings(),
+            child: const Text('鸿蒙需在「应用启动管理」允许自启动，否则服务会被清理'),
+          ),
+        ),
         const SizedBox(height: 12),
         _configCard(nameOf),
         const SizedBox(height: 12),
@@ -250,6 +275,14 @@ class _NotificationProbePageState
     ]));
   }
 
+  String _ago(DateTime at) {
+    final diff = DateTime.now().difference(at);
+    if (diff.inMinutes < 1) return '刚刚';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
+    if (diff.inHours < 24) return '${diff.inHours} 小时前';
+    return '${diff.inDays} 天前';
+  }
+
   Widget _statusCard(TextStyle hint, String Function(int?) nameOf) => BeeSurface(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(children: [
@@ -262,7 +295,11 @@ class _NotificationProbePageState
           const BeeDivider(),
           BeeMenuRow(
             title: '监听服务',
-            subtitle: _connected ? '已连接' : '未连接，点此重绑',
+            subtitle: _connected
+                ? (_lastEventAt == null
+                    ? '已连接'
+                    : '已连接 · 最近 ${_ago(_lastEventAt!)}')
+                : '未连接，点此重绑',
             leading: const BeeLineIcon('Zap', size: 20),
             onTap: _reconnect,
           ),

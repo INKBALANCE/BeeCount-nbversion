@@ -130,6 +130,7 @@ class NotificationAutoImporter {
           isIncome ? cfg.incomeCategoryId : cfg.expenseCategoryId;
       // 没配分类就不入账：宁可留着让你配好再处理，也不要记到错的分类里
       if (categoryId == null) {
+        logger.debug(_tag, '未配${isIncome ? "收入" : "支出"}分类，暂不入账：${r.sourceLabel}');
         pending++;
         continue;
       }
@@ -137,6 +138,8 @@ class NotificationAutoImporter {
       final amount = r.amount!;
 
       if (_takeMatch(pool, r.postedAt, type, amount)) {
+        logger.debug(_tag,
+            '判重复跳过：${r.sourceLabel} $type $amount @${r.postedAt}');
         duplicated++;
         if (r.id.isNotEmpty) consumed.add(r.id);
         continue;
