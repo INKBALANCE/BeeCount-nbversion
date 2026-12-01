@@ -8,6 +8,7 @@ import 'appearance/bindings/theme_color_options.dart';
 import 'appearance/widgets/theme_color_dialog.dart';
 import '../../styles/header_skins.dart';
 import 'header_skin_page.dart';
+import 'video_skin_probe_page.dart';
 
 // Compatibility with original imports.
 final headerStyleProvider = StateProvider<String>((ref) => 'primary');
@@ -114,6 +115,17 @@ class _PersonalizePageState extends ConsumerState<PersonalizePage> {
                             subtitle: BeeHsvColorPicker.hex(primary),
                             leading: const BeeLineIcon('Palette'),
                             onTap: locked ? null : custom)))),
+            const SizedBox(height: 16),
+            BeeSurface(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: BeeMenuRow(
+                    title: '视频皮肤测试（实验）',
+                    subtitle: '验证本机能否播放本地视频，确认后再接皮肤',
+                    leading: const BeeLineIcon('Video'),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const VideoSkinProbePage())))),
           ])),
     ]));
   }
