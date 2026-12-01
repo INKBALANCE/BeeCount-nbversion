@@ -468,6 +468,25 @@ class NoGlowScrollBehavior extends MaterialScrollBehavior {
   }
 }
 
+/// 由主色派生 M3 的容器色。
+///
+/// 上游把 primaryContainer 写死成蜜金（暗色主题），主色换成别的色之后，
+/// Switch 等读 primaryContainer 的控件会串成黄色；亮色主题则落回 M3 默认
+/// 淡紫。这里统一按主色派生：亮色浅底深字、暗色暗底浅字。
+ColorScheme _schemeWithPrimary(
+  ColorScheme base,
+  Color primary,
+  Brightness brightness,
+) {
+  final hsl = HSLColor.fromColor(primary);
+  final dark = brightness == Brightness.dark;
+  return base.copyWith(
+    primary: primary,
+    primaryContainer: hsl.withLightness(dark ? 0.26 : 0.92).toColor(),
+    onPrimaryContainer: hsl.withLightness(dark ? 0.86 : 0.24).toColor(),
+  );
+}
+
 class MainApp extends ConsumerWidget {
   const MainApp({super.key});
 
@@ -512,12 +531,14 @@ class MainApp extends ConsumerWidget {
     final primary = ref.watch(displaySkinPrimaryColorProvider);
     final platform = Theme.of(context).platform; // 当前平台
     final base = BeeTheme.lightTheme(platform: platform);
+    final darkBase = BeeTheme.darkTheme(platform: platform);
     final baseTextTheme = base.textTheme;
 
     // ⭐ 亮色主题
     final theme = base.copyWith(
       textTheme: baseTextTheme,
-      colorScheme: base.colorScheme.copyWith(primary: primary),
+      colorScheme:
+          _schemeWithPrimary(base.colorScheme, primary, Brightness.light),
       primaryColor: primary,
       scaffoldBackgroundColor: Colors.white,
       listTileTheme: ListTileThemeData(
@@ -580,11 +601,9 @@ class MainApp extends ConsumerWidget {
         scrollBehavior: const NoGlowScrollBehavior(),
         debugShowCheckedModeBanner: false,
         theme: applyBeeCardTheme(theme),
-        darkTheme:
-            applyBeeCardTheme(BeeTheme.darkTheme(platform: platform).copyWith(
-          colorScheme: BeeTheme.darkTheme(platform: platform)
-              .colorScheme
-              .copyWith(primary: primary),
+        darkTheme: applyBeeCardTheme(darkBase.copyWith(
+          colorScheme: _schemeWithPrimary(
+              darkBase.colorScheme, primary, Brightness.dark),
           primaryColor: primary,
         )), // ⭐ 暗黑主题（使用动态主题色）
         themeMode: ref.watch(themeModeProvider), // ⭐ 使用 provider 支持手动切换

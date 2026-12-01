@@ -19,7 +19,7 @@
     <string name="widget_recent_large_name">Recent (Large)</string>
     <string name="widget_dashboard_name">Dashboard</string>
     <string name="widget_consumption_rhythm_name">Spending Rhythm</string>
-    <string name="widget_bee_trail_name">Record Bee Trail</string>
+    <string name="widget_bee_trail_name">Record Water Trail</string>
 
     <!-- Widget descriptions (android:description) -->
     <string name="widget_description">Today\'s and this month\'s income &amp; expenses</string>

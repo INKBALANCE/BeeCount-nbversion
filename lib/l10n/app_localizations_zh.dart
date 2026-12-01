@@ -531,7 +531,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetConsumptionRhythmEmpty => '近 30 天还没有支出';
 
   @override
-  String get widgetBeeTrailTitle => '记账连续蜂迹';
+  String get widgetBeeTrailTitle => '记账连续水迹';
 
   @override
   String get widgetBeeTrailStreakSuffix => '天';
@@ -10268,7 +10268,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get widgetConsumptionRhythmEmpty => '本月還沒有支出';
 
   @override
-  String get widgetBeeTrailTitle => '記帳連續蜂跡';
+  String get widgetBeeTrailTitle => '記帳連續水跡';
 
   @override
   String get widgetBeeTrailStreakSuffix => '天';

@@ -19,11 +19,6 @@ import 'package:flutter/material.dart';
 
 import '../../services/data/category_service.dart' show CategoryService;
 
-/// 蜜蜂主题强调色(品牌色)。多数场景下和用户可自定义的 `themeColor` 一致
-/// (`primaryColorProvider` 默认值就是它),这里单独留一个常量供不想跟随
-/// 用户个性化、需要固定"蜜蜂感"的强调元素使用。
-const Color kWidgetHoney = Color(0xFFF5A623);
-
 /// 支出/收入固定色值(未叠加 `redForIncome` 前)。
 const Color kWidgetExpenseRed = Color(0xFFE5533C);
 const Color kWidgetIncomeGreen = Color(0xFF2FA36B);

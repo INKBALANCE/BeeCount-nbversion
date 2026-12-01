@@ -48,7 +48,7 @@ final themeModeInitProvider = FutureProvider<void>((ref) async {
 });
 
 // 可变主色（个性化换装使用）
-final primaryColorProvider = StateProvider<Color>((ref) => BeeTheme.honeyGold);
+final primaryColorProvider = StateProvider<Color>((ref) => BeeTheme.dropletBlue);
 
 // 是否隐藏金额显示
 final hideAmountsProvider = StateProvider<bool>((ref) => false);
@@ -572,7 +572,7 @@ final headerSkinInitProvider = FutureProvider<void>((ref) async {
 /// 选中绑定色皮肤时不覆盖它,换回普通皮肤时用它恢复,
 /// 用户就不会因为试了一款秋日皮肤而丢掉自己调的颜色。
 final userChosenPrimaryProvider =
-    StateProvider<Color>((ref) => BeeTheme.honeyGold);
+    StateProvider<Color>((ref) => BeeTheme.dropletBlue);
 
 int _colorToInt(Color c) =>
     (c.a * 255).toInt() << 24 |

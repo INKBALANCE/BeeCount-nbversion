@@ -531,7 +531,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetConsumptionRhythmEmpty => 'No spending in the last 30 days';
 
   @override
-  String get widgetBeeTrailTitle => 'Record Bee Trail';
+  String get widgetBeeTrailTitle => 'Record Water Trail';
 
   @override
   String get widgetBeeTrailStreakSuffix => 'days';

@@ -531,7 +531,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get widgetConsumptionRhythmEmpty => '최근 30일 지출이 없어요';
 
   @override
-  String get widgetBeeTrailTitle => '기록 꿀벌 궤적';
+  String get widgetBeeTrailTitle => '기록 물방울 연속';
 
   @override
   String get widgetBeeTrailStreakSuffix => '일';

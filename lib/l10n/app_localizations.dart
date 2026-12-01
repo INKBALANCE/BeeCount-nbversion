@@ -1063,7 +1063,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetBeeTrailTitle.
   ///
   /// In en, this message translates to:
-  /// **'Record Bee Trail'**
+  /// **'Record Water Trail'**
   String get widgetBeeTrailTitle;
 
   /// No description provided for @widgetBeeTrailStreakSuffix.

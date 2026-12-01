@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../widget_data_service.dart' show DailyWidgetActivity;
 import 'widget_view_style.dart';
 
-/// 小号「记账连续蜂迹」小组件:以 28 枚蜂巢格呈现最近记录，并强调当前连续
-/// 记账天数而不是消费金额。
+/// 小号「记账连续水迹」小组件：以 28 枚水滴格呈现最近记录，并强调当前
+/// 连续记账天数而不是消费金额。
 class BeeTrailView extends StatelessWidget {
   final List<DailyWidgetActivity> activity;
   final Color themeColor;
@@ -82,10 +82,10 @@ class BeeTrailView extends StatelessWidget {
             Expanded(
               // home_widget 的离屏树会给 Column 子节点松散的横向约束。
               // CustomPaint 没有 child 时默认宽度为 0，必须显式撑满，否则
-              // PNG 里只会留下标题和完成率，看不到蜂巢。
+              // PNG 里只会留下标题和完成率，看不到点阵。
               child: SizedBox.expand(
                 child: CustomPaint(
-                  painter: _HivePainter(dots, themeColor, dark),
+                  painter: _DropletPainter(dots, themeColor, dark),
                 ),
               ),
             ),
@@ -122,20 +122,21 @@ class BeeTrailView extends StatelessWidget {
   }
 }
 
-class _HivePainter extends CustomPainter {
+class _DropletPainter extends CustomPainter {
   final List<bool> dots;
   final Color color;
   final bool dark;
 
-  const _HivePainter(this.dots, this.color, this.dark);
+  const _DropletPainter(this.dots, this.color, this.dark);
 
   @override
   void paint(Canvas canvas, Size size) {
     const rows = 4;
     const columns = 7;
     final cellWidth = size.width / (columns + 0.5);
-    final radius = cellWidth * 0.46;
     final rowHeight = size.height / rows;
+    // 水滴比原来的六边形细长，按行高再收一道，避免相邻行尖角顶到上一行
+    final radius = math.min(cellWidth * 0.40, rowHeight * 0.36);
     for (var row = 0; row < rows; row++) {
       for (var column = 0; column < columns; column++) {
         final index = row * columns + column;
@@ -143,20 +144,8 @@ class _HivePainter extends CustomPainter {
           cellWidth * (column + 0.5 + (row.isOdd ? 0.5 : 0)),
           rowHeight * (row + 0.5),
         );
-        final path = Path();
-        for (var side = 0; side < 6; side++) {
-          final angle = (60 * side - 30) * 3.141592653589793 / 180;
-          final point = Offset(center.dx + radius * math.cos(angle),
-              center.dy + radius * math.sin(angle));
-          if (side == 0) {
-            path.moveTo(point.dx, point.dy);
-          } else {
-            path.lineTo(point.dx, point.dy);
-          }
-        }
-        path.close();
         canvas.drawPath(
-            path,
+            _droplet(center, radius),
             Paint()
               ..color = dots[index]
                   ? color.withValues(alpha: 0.90)
@@ -167,8 +156,23 @@ class _HivePainter extends CustomPainter {
     }
   }
 
+  /// 水滴轮廓：上端收成尖角，下半部为半圆，与品牌图形的造型一致。
+  static Path _droplet(Offset center, double r) {
+    final topY = center.dy - r * 1.15;
+    final midY = center.dy + r * 0.45;
+    return Path()
+      ..moveTo(center.dx, topY)
+      ..cubicTo(center.dx + r * 0.55, topY + r * 0.62, center.dx + r,
+          midY - r * 0.55, center.dx + r, midY)
+      ..arcToPoint(Offset(center.dx - r, midY),
+          radius: Radius.circular(r), clockwise: true)
+      ..cubicTo(center.dx - r, midY - r * 0.55, center.dx - r * 0.55,
+          topY + r * 0.62, center.dx, topY)
+      ..close();
+  }
+
   @override
-  bool shouldRepaint(covariant _HivePainter oldDelegate) =>
+  bool shouldRepaint(covariant _DropletPainter oldDelegate) =>
       oldDelegate.dots != dots ||
       oldDelegate.color != color ||
       oldDelegate.dark != dark;

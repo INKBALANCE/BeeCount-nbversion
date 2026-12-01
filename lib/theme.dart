@@ -4,7 +4,11 @@ import 'styles/tokens.dart';
 
 class BeeTheme {
   // Brand colors - Light Mode
-  static const Color honeyGold = Color(0xFFF8C91C); // 主色（亮色模式）
+  static const Color honeyGold = Color(0xFFF8C91C); // 原主色（历史品牌色，仍有皮肤引用）
+
+  /// 水滴蓝：与桌面图标底色（ic_launcher_background）同一色值。
+  /// 仅作为「从未设置过主题色」时的默认值，用户手选过的配置不受影响。
+  static const Color dropletBlue = Color(0xFF0C447C);
   static const Color hiveBrown = Color(0xFF8D6E63); // 辅助色
   static const Color energyOrange = Color(0xFFEF6C00); // 点缀色
   static const Color paperIvory = Color(0xFFFFF8E1); // 背景
