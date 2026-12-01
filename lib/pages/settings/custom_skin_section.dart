@@ -64,11 +64,20 @@ class CustomSkinSection extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Column(children: [
                 BeeMenuRow(
-                  title: skinText(context, '添加图片皮肤', 'Add image skin'),
+                  title: skinText(context, '添加静态图片', 'Add still image'),
                   subtitle: skinText(context, '从相册选一张图，最大 20MB',
                       'Pick from gallery, up to 20MB'),
                   leading: const BeeLineIcon('Image'),
-                  onTap: () => _addImage(context, ref),
+                  onTap: () => _addImage(context, ref, CustomSkinKind.image),
+                ),
+                const BeeDivider(),
+                BeeMenuRow(
+                  title: skinText(context, '添加动态图片', 'Add motion image'),
+                  subtitle: skinText(context, '同一张图缓慢缩放，省电',
+                      'Slow zoom on one photo, battery friendly'),
+                  leading: const BeeLineIcon('Sparkles'),
+                  onTap: () =>
+                      _addImage(context, ref, CustomSkinKind.kenBurns),
                 ),
                 const BeeDivider(),
                 BeeMenuRow(
@@ -93,12 +102,13 @@ class CustomSkinSection extends ConsumerWidget {
     );
   }
 
-  Future<void> _addImage(BuildContext context, WidgetRef ref) async {
+  Future<void> _addImage(
+      BuildContext context, WidgetRef ref, CustomSkinKind kind) async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (picked == null) return;
     try {
       final skin = await CustomSkinStore.add(
-          source: File(picked.path), kind: CustomSkinKind.image);
+          source: File(picked.path), kind: kind);
       ref.invalidate(customSkinEntriesProvider);
       ref.read(headerSkinProvider.notifier).state = customSkinIdOf(skin.id);
       if (context.mounted) {
