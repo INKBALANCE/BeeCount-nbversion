@@ -6,6 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.graphics.Bitmap
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
@@ -15,6 +17,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -26,6 +29,7 @@ class MainActivity: FlutterFragmentActivity() {
     private val LOGGER_CHANNEL = "com.beecount.logger"
     private val SHARE_CHANNEL = "com.tntlikely.beecount/share"
     private val PROBE_CHANNEL = "com.inkbalance.watercount/notification_probe"
+    private val SKIN_CHANNEL = "com.inkbalance.watercount/skin_thumbnail"
 
     private var screenshotObserver: ScreenshotObserver? = null
 
@@ -257,6 +261,18 @@ class MainActivity: FlutterFragmentActivity() {
         }
 
         // C-0 探针：通知采样。只暴露采样结果的读写，不涉及任何记账写入。
+        // 自定义皮肤缩略图：视频皮肤用系统抽帧，避免 Flutter 侧为每张卡片开解码器。
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SKIN_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "videoThumbnail" -> result.success(
+                        createVideoThumbnail(
+                            call.argument<String>("source"),
+                            call.argument<String>("output")))
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROBE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -695,4 +711,29 @@ class MainActivity: FlutterFragmentActivity() {
             return false
         }
     }
+    /// 抽取视频首帧写成 JPEG。失败返回 false，调用方退回图标占位。
+    private fun createVideoThumbnail(source: String?, output: String?): Boolean {
+        if (source == null || output == null) return false
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(source)
+            val frame = retriever.getFrameAtTime(
+                0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+            ) ?: return false
+            FileOutputStream(output).use { out ->
+                frame.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+            frame.recycle()
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("SkinThumbnail", "抽帧失败: ${e.message}")
+            false
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
 }

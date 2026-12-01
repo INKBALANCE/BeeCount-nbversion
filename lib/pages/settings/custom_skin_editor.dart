@@ -93,7 +93,6 @@ class _CustomSkinEditorState extends ConsumerState<_CustomSkinEditor> {
   @override
   Widget build(BuildContext context) {
     final hint = TextStyle(fontSize: 12, color: Theme.of(context).hintColor);
-    final skin = widget.entry.skin;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
@@ -121,7 +120,7 @@ class _CustomSkinEditorState extends ConsumerState<_CustomSkinEditor> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: Stack(fit: StackFit.expand, children: [
-                      _preview(skin, widget.entry.path, hint),
+                      _preview(hint),
                       if (_mask > 0)
                         ColoredBox(
                             color:
@@ -164,22 +163,23 @@ class _CustomSkinEditorState extends ConsumerState<_CustomSkinEditor> {
     );
   }
 
-  /// 图片直接显示；视频不解码，用类型占位——逐张取首帧要额外开播放器，不值得。
-  Widget _preview(CustomSkin skin, String path, TextStyle hint) {
-    if (skin.kind == CustomSkinKind.video) {
+  /// 优先显示缩略图（视频是抽出的首帧），没有则退回类型占位。
+  Widget _preview(TextStyle hint) {
+    final thumb = widget.entry.thumbPath;
+    if (thumb == null) {
       return ColoredBox(
         color: const Color(0xFF1A1712),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.movie_outlined, size: 28, color: Colors.white54),
             const SizedBox(height: 6),
-            Text(skinText(context, '视频皮肤', 'Video skin'),
+            Text(skinText(context, '暂无预览', 'No preview'),
                 style: const TextStyle(fontSize: 12, color: Colors.white54)),
           ]),
         ),
       );
     }
-    return Image.file(File(path),
+    return Image.file(File(thumb),
         fit: BoxFit.cover,
         cacheWidth: 720,
         errorBuilder: (_, __, ___) =>

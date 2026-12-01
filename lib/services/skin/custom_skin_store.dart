@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../system/logger_service.dart';
+import 'skin_thumbnail.dart';
 
 /// 自定义皮肤在 `headerSkin` 里的 id 前缀（`custom:<id>`）。
 /// 放在存储层：导出服务也要用，service 不能反向依赖 provider。
@@ -264,6 +265,8 @@ class CustomSkinStore {
         final dir = await _dir();
         final file = File(p.join(dir.path, target.fileName));
         if (file.existsSync()) await file.delete();
+        final thumb = File(p.join(dir.path, '${target.id}_thumb.jpg'));
+        if (thumb.existsSync()) await thumb.delete();
       } catch (e) {
         logger.warning(_tag, '删除皮肤文件失败（条目已移除）', e);
       }
@@ -272,6 +275,35 @@ class CustomSkinStore {
   }
 
   /// 皮肤对应的文件；文件不存在时返回 null，调用方据此回退到「无皮肤」。
+  /// 缩略图路径（约定为 `<id>_thumb.jpg`，与媒体同目录）。
+  static Future<String> thumbPathFor(CustomSkin skin) async {
+    final dir = await _dir();
+    return p.join(dir.path, '${skin.id}_thumb.jpg');
+  }
+
+  /// 已存在的缩略图；没有则返回 null，界面退回类型图标。
+  static Future<File?> thumbOf(CustomSkin skin) async {
+    final dir = await _dir();
+    final file = File(p.join(dir.path, '${skin.id}_thumb.jpg'));
+    return file.existsSync() ? file : null;
+  }
+
+  /// 抽首帧并落盘。失败返回 false，不影响皮肤本身可用。
+  static Future<bool> ensureThumbnail(CustomSkin skin) async {
+    if (skin.kind != CustomSkinKind.video) return false;
+    try {
+      if (await thumbOf(skin) != null) return true;
+      final media = await fileOf(skin);
+      if (media == null) return false;
+      final output = await thumbPathFor(skin);
+      return await SkinThumbnail.fromVideo(
+          source: media.path, output: output);
+    } catch (e) {
+      logger.warning(_tag, '生成缩略图失败: ${skin.id}', e);
+      return false;
+    }
+  }
+
   static Future<File?> fileOf(CustomSkin skin) async {
     final dir = await _dir();
     final file = File(p.join(dir.path, skin.fileName));

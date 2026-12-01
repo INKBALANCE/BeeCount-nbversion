@@ -148,6 +148,7 @@ class CustomSkinSection extends ConsumerWidget {
     try {
       final skin = await CustomSkinStore.add(
           source: file, kind: CustomSkinKind.video, videoDuration: duration);
+      await CustomSkinStore.ensureThumbnail(skin);
       ref.invalidate(customSkinEntriesProvider);
       ref.read(headerSkinProvider.notifier).state = customSkinIdOf(skin.id);
       if (context.mounted) {
@@ -200,7 +201,7 @@ class _CustomSkinCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final isVideo = entry.skin.kind == CustomSkinKind.video;
+    final thumb = entry.thumbPath;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -213,8 +214,7 @@ class _CustomSkinCard extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
-          // 视频不解码取首帧：逐张开播放器成本太高，用类型占位
-          if (isVideo)
+          if (thumb == null)
             const ColoredBox(
               color: Color(0xFF1A1712),
               child: Center(
@@ -223,7 +223,7 @@ class _CustomSkinCard extends StatelessWidget {
               ),
             )
           else
-            Image.file(File(entry.path),
+            Image.file(File(thumb),
                 fit: BoxFit.cover,
                 cacheWidth: 320,
                 errorBuilder: (_, __, ___) =>
