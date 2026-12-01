@@ -141,7 +141,6 @@ class _VideoSkinBackgroundState extends ConsumerState<_VideoSkinBackground> {
       onPause: _pause,
       onResume: _playIfAllowed,
     );
-    _load();
   }
 
   @override
@@ -153,7 +152,7 @@ class _VideoSkinBackgroundState extends ConsumerState<_VideoSkinBackground> {
     _routeVisible = visible;
     _noMotion = noMotion;
     if (!changed) return;
-    if (_routeVisible && !_noMotion) {
+    if (visible && !noMotion) {
       _playIfAllowed();
     } else {
       _pause();
@@ -164,14 +163,6 @@ class _VideoSkinBackgroundState extends ConsumerState<_VideoSkinBackground> {
   void dispose() {
     _lifecycle.dispose();
     super.dispose();
-  }
-
-  Future<void> _load() async {
-    final controller =
-        await ref.read(videoSkinControllerProvider(widget.path).future);
-    if (!mounted) return;
-    setState(() => _controller = controller);
-    _playIfAllowed();
   }
 
   Future<void> _playIfAllowed() async {
@@ -191,13 +182,19 @@ class _VideoSkinBackgroundState extends ConsumerState<_VideoSkinBackground> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
+    // 必须 watch 而不是 read：autoDispose 的 provider 一旦没有监听者就会
+    // 立即回收，ref.onDispose 里把 controller 释放掉，画面永远是纯色。
+    final controller =
+        ref.watch(videoSkinControllerProvider(widget.path)).valueOrNull;
+    _controller = controller;
+
     if (controller == null ||
         !controller.value.isInitialized ||
         !_routeVisible) {
-      // 未就绪或被覆盖时给纯色，不为这一层解码。
       return const ColoredBox(color: Color(0xFF1A1712));
     }
+    // build 期间不能直接调 play，挪到帧后
+    WidgetsBinding.instance.addPostFrameCallback((_) => _playIfAllowed());
     return FittedBox(
       fit: BoxFit.cover,
       clipBehavior: Clip.hardEdge,

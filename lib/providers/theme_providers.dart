@@ -11,6 +11,7 @@ import '../skins/premium_skins.dart';
 import '../theme.dart';
 import '../widget/widget_manager.dart';
 import '../providers.dart';
+import '../services/skin/custom_skin_store.dart' show kCustomSkinPrefix;
 
 // 主题模式Provider（默认跟随系统）
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
@@ -552,8 +553,11 @@ final headerSkinInitProvider = FutureProvider<void>((ref) async {
   // 必须放在 listener 注册**之后** —— 降级结果要走正常上行推给 server,
   // 这样 server 上那个失效 id 才会被覆盖掉,不然下次同步又推回来。
   final currentSkin = ref.read(headerSkinProvider);
+  // 自定义皮肤不在 kHeaderSkins 里，headerSkinById 对它返回 null。不加这个
+  // 判断的话，每次冷启动都会把它当成"已下架的皮肤"重置成纯色。
   if (ref.read(headerSkinsEnabledProvider) &&
       currentSkin != kHeaderSkinNone &&
+      !currentSkin.startsWith(kCustomSkinPrefix) &&
       headerSkinById(currentSkin) == null) {
     logger.info('theme_providers',
         'header skin "$currentSkin" no longer registered, falling back to none');
@@ -598,7 +602,9 @@ typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
 /// 这种自相矛盾的状态漏出去,再叠加 server 回推就变成两个颜色来回闪。
 void applyHeaderSkinWith(ProviderReader read, String skinId) {
   if (!read(headerSkinsEnabledProvider)) return;
-  if (skinId != kHeaderSkinNone && headerSkinById(skinId) == null) {
+  if (skinId != kHeaderSkinNone &&
+      !skinId.startsWith(kCustomSkinPrefix) &&
+      headerSkinById(skinId) == null) {
     skinId = kHeaderSkinNone;
   }
   final prevBound = boundPrimaryOf(read(headerSkinProvider));

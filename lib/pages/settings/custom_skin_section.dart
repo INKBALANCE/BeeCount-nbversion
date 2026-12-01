@@ -10,9 +10,8 @@ import '../../providers/custom_skin_providers.dart';
 import '../../providers/theme_providers.dart';
 import '../../services/skin/custom_skin_store.dart';
 import '../../skins/premium_skins.dart';
-
-import '../../styles/header_skins.dart'
-    show HeaderSkinFilter, kHeaderSkinNone;
+import '../../styles/header_skins.dart' show HeaderSkinFilter;
+import 'custom_skin_editor.dart';
 
 /// 皮肤选择页的「自定义」分组。添加入口常驻，没有已添加项时也要显示。
 class CustomSkinSection extends ConsumerWidget {
@@ -37,13 +36,6 @@ class CustomSkinSection extends ConsumerWidget {
           HeaderSkinFilter.static_ =>
             all.where((e) => !e.skin.kind.isAnimated).toList(),
         };
-        CustomSkinEntry? active;
-        for (final entry in list) {
-          if (customSkinIdOf(entry.skin.id) == selectedId) {
-            active = entry;
-            break;
-          }
-        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -57,9 +49,10 @@ class CustomSkinSection extends ConsumerWidget {
                       width: width,
                       child: _CustomSkinCard(
                         entry: entry,
-                        selected: identical(entry, active),
-                        onTap: () => _toggle(context, ref, entry),
-                        onLongPress: () => _delete(context, ref, entry),
+                        selected: customSkinIdOf(entry.skin.id) == selectedId,
+                        onTap: () => showCustomSkinEditor(context, entry,
+                            editingActive:
+                                customSkinIdOf(entry.skin.id) == selectedId),
                       ),
                     ),
                 ]);
@@ -71,7 +64,8 @@ class CustomSkinSection extends ConsumerWidget {
               child: Column(children: [
                 BeeMenuRow(
                   title: skinText(context, '添加静态图片', 'Add still image'),
-                  subtitle: skinText(context, '选择图片，≤20MB', 'Pick an image, ≤20MB'),
+                  subtitle:
+                      skinText(context, '选择图片，≤20MB', 'Pick an image, ≤20MB'),
                   leading: const BeeLineIcon('Image'),
                   onTap: () => _addImage(context, ref, CustomSkinKind.image),
                 ),
@@ -93,13 +87,6 @@ class CustomSkinSection extends ConsumerWidget {
                 ),
               ]),
             ),
-            if (active != null) ...[
-              const SizedBox(height: 10),
-              BeeSurface(
-                child: _MaskSlider(entry: active),
-              ),
-            ],
-            const SizedBox(height: 16),
           ],
         );
       },
@@ -121,7 +108,8 @@ class CustomSkinSection extends ConsumerWidget {
       }
     } on CustomSkinException catch (e) {
       if (context.mounted) {
-        showBeeToast(context, _reasonText(context, e.reason), tone: BeeTone.error);
+        showBeeToast(context, _reasonText(context, e.reason),
+            tone: BeeTone.error);
       }
     } catch (_) {
       if (context.mounted) {
@@ -168,7 +156,8 @@ class CustomSkinSection extends ConsumerWidget {
       }
     } on CustomSkinException catch (e) {
       if (context.mounted) {
-        showBeeToast(context, _reasonText(context, e.reason), tone: BeeTone.error);
+        showBeeToast(context, _reasonText(context, e.reason),
+            tone: BeeTone.error);
       }
     } catch (_) {
       if (context.mounted) {
@@ -177,43 +166,6 @@ class CustomSkinSection extends ConsumerWidget {
             tone: BeeTone.error);
       }
     }
-  }
-
-  void _toggle(BuildContext context, WidgetRef ref, CustomSkinEntry entry) {
-    final target = customSkinIdOf(entry.skin.id);
-    final current = ref.read(headerSkinProvider);
-    ref.read(headerSkinProvider.notifier).state =
-        current == target ? kHeaderSkinNone : target;
-  }
-
-  Future<void> _delete(
-      BuildContext context, WidgetRef ref, CustomSkinEntry entry) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(skinText(ctx, '删除这块皮肤？', 'Delete this skin?')),
-        content: Text(skinText(ctx, '文件会一并删除，无法恢复。',
-            'The file will be removed permanently.')),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(skinText(ctx, '取消', 'Cancel'))),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(skinText(ctx, '删除', 'Delete'),
-                  style: const TextStyle(color: Color(0xFFC62828)))),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    final wasActive =
-        ref.read(headerSkinProvider) == customSkinIdOf(entry.skin.id);
-    await CustomSkinStore.remove(entry.skin.id);
-    if (wasActive) {
-      ref.read(headerSkinProvider.notifier).state = kHeaderSkinNone;
-    }
-    ref.invalidate(customSkinEntriesProvider);
   }
 
   String _reasonText(BuildContext context, CustomSkinRejectReason reason) =>
@@ -233,26 +185,24 @@ class CustomSkinSection extends ConsumerWidget {
       };
 }
 
-/// 已添加皮肤的缩略图卡片。
+/// 已添加皮肤的缩略图卡片。点击进入调节弹窗。
 class _CustomSkinCard extends StatelessWidget {
   const _CustomSkinCard({
     required this.entry,
     required this.selected,
     required this.onTap,
-    required this.onLongPress,
   });
 
   final CustomSkinEntry entry;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final isVideo = entry.skin.kind == CustomSkinKind.video;
     return GestureDetector(
       onTap: onTap,
-      onLongPress: onLongPress,
       child: Container(
         height: 96,
         decoration: BoxDecoration(
@@ -263,11 +213,21 @@ class _CustomSkinCard extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
-          Image.file(File(entry.path),
-              fit: BoxFit.cover,
-              cacheWidth: 320,
-              errorBuilder: (_, __, ___) =>
-                  const ColoredBox(color: Color(0xFF1A1712))),
+          // 视频不解码取首帧：逐张开播放器成本太高，用类型占位
+          if (isVideo)
+            const ColoredBox(
+              color: Color(0xFF1A1712),
+              child: Center(
+                child: Icon(Icons.movie_outlined,
+                    size: 22, color: Colors.white38),
+              ),
+            )
+          else
+            Image.file(File(entry.path),
+                fit: BoxFit.cover,
+                cacheWidth: 320,
+                errorBuilder: (_, __, ___) =>
+                    const ColoredBox(color: Color(0xFF1A1712))),
           if (entry.skin.mask > 0)
             ColoredBox(
                 color: Colors.black.withValues(alpha: entry.skin.mask / 100)),
@@ -298,37 +258,6 @@ class _CustomSkinCard extends StatelessWidget {
             ),
         ]),
       ),
-    );
-  }
-}
-
-/// 遮罩强度滑杆：0 是原图，100 是纯黑。
-class _MaskSlider extends ConsumerStatefulWidget {
-  const _MaskSlider({required this.entry});
-
-  final CustomSkinEntry entry;
-
-  @override
-  ConsumerState<_MaskSlider> createState() => _MaskSliderState();
-}
-
-class _MaskSliderState extends ConsumerState<_MaskSlider> {
-  late int _mask = widget.entry.skin.mask;
-
-  @override
-  Widget build(BuildContext context) {
-    return BeeSliderField(
-      label: skinText(context, '背景遮罩', 'Backdrop mask'),
-      valueLabel: '$_mask%',
-      value: _mask.toDouble(),
-      min: 0,
-      max: 100,
-      divisions: 20,
-      onChanged: (value) => setState(() => _mask = value.round()),
-      onChangeEnd: (value) async {
-        await CustomSkinStore.setMask(widget.entry.skin.id, value.round());
-        ref.invalidate(customSkinEntriesProvider);
-      },
     );
   }
 }

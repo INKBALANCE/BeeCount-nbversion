@@ -162,7 +162,6 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                customGroup(),
                 if (_filter != HeaderSkinFilter.animated)
                   freeGroup(l.headerSkinGroupBasic, const [kHeaderSkinNone]),
                 for (final group in kHeaderSkinGroupOrder) ...[
@@ -172,6 +171,7 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
                   if (showAutumn && group == HeaderSkinGroup.anniversary)
                     autumnGroup(),
                 ],
+                customGroup(),
               ],
             ),
           ),

@@ -6,11 +6,19 @@ import '../../../l10n/app_localizations.dart';
 import '../../../providers/theme_providers.dart';
 import '../../../skins/premium_skins.dart';
 import '../../../styles/header_skins.dart';
+import '../../../services/skin/custom_skin_store.dart'
+    show kCustomSkinPrefix;
 import 'bindings/skin_choices.dart';
 import 'skin_store_actions.dart';
 
-String activeSkinId(String freeId, PremiumSkins runtime) =>
-    runtime.selectedSkin?.id ?? headerSkinById(freeId)?.id ?? kHeaderSkinNone;
+String activeSkinId(String freeId, PremiumSkins runtime) {
+  final paid = runtime.selectedSkin?.id;
+  if (paid != null) return paid;
+  // 自定义皮肤不在注册表里，直接认它自己；否则会被归一成 none，
+  // 皮肤页里「纯色」会跟着显示成使用中。
+  if (freeId.startsWith(kCustomSkinPrefix)) return freeId;
+  return headerSkinById(freeId)?.id ?? kHeaderSkinNone;
+}
 
 String skinAdjustmentTitle(BuildContext context) =>
     skinText(context, '皮肤调节', 'Skin settings');

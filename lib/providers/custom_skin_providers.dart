@@ -22,8 +22,13 @@ final customSkinEntriesProvider =
   final list = await CustomSkinStore.load();
   final out = <CustomSkinEntry>[];
   for (final skin in list) {
-    final file = await CustomSkinStore.fileOf(skin);
-    if (file != null) out.add(CustomSkinEntry(skin: skin, path: file.path));
+    try {
+      final file = await CustomSkinStore.fileOf(skin);
+      if (file != null) out.add(CustomSkinEntry(skin: skin, path: file.path));
+    } catch (_) {
+      // 目录不可用时只跳过这一条，别让整个列表变成 error 状态——
+      // 那样皮肤会全部消失且界面没有任何提示。
+    }
   }
   return out;
 });
