@@ -40,8 +40,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
   Widget build(BuildContext context) {
     final skinId = ref.watch(displayHeaderSkinProvider);
     final customSkin = ref.watch(activeCustomSkinProvider);
-    // 自定义皮肤不注册在 kHeaderSkins 里，headerSkinById 对它返回 null，
-    // 这里把两条来源合成一个「有没有皮肤」的判断给下面的材质用。
+    // 自定义皮肤不在 kHeaderSkins 里，这里合并两条来源供材质使用。
     final HeaderSkin? skin =
         customSkin == null ? headerSkinById(skinId) : null;
     final hasSkin = customSkin != null || skin != null;
@@ -77,8 +76,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                         key: scene.canvasKey,
                         fit: StackFit.expand,
                         children: [
-                          // 自定义皮肤直接铺在底色之上；内置皮肤的渐变与画稿
-                          // 只在 skin != null 时渲染，两条路径互斥。
+                          // 自定义皮肤铺在底色之上；内置皮肤的渐变与画稿走下面的分支。
                           if (customSkin != null)
                             CustomSkinLayer(entry: customSkin),
                           if (skin != null)

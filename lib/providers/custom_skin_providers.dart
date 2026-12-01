@@ -16,10 +16,7 @@ class CustomSkinEntry {
   final String path;
 }
 
-/// 已安装的自定义皮肤。
-///
-/// 文件缺失的条目会被过滤掉：用户可能用清理工具删了私有目录，或换了设备还
-/// 导入了旧配置。与其渲染出一个空白背景，不如当作没有这块皮肤。
+/// 已安装的自定义皮肤。文件缺失的条目直接过滤，避免渲染成空白背景。
 final customSkinEntriesProvider =
     FutureProvider<List<CustomSkinEntry>>((ref) async {
   final list = await CustomSkinStore.load();
@@ -43,9 +40,3 @@ final activeCustomSkinProvider = Provider<CustomSkinEntry?>((ref) {
   return null;
 });
 
-/// 当前 `headerSkin` 是否指向自定义皮肤（即便文件已经缺失）。
-///
-/// 页面脚手架用它决定「要不要按有皮肤处理」，与 [activeCustomSkinProvider]
-/// 的差别在于后者还要求文件真的存在。
-final customSkinSelectedProvider = Provider<bool>((ref) =>
-    ref.watch(displayHeaderSkinProvider).startsWith(kCustomSkinPrefix));

@@ -8,18 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../system/logger_service.dart';
 
-/// 自定义皮肤在 `headerSkin` 里的 id 前缀，形如 `custom:1759..._0`。
-///
-/// 放在存储层而不是 provider：导出/导入服务也要用到它，让 service 反向依赖
-/// provider 会绕成环。
+/// 自定义皮肤在 `headerSkin` 里的 id 前缀（`custom:<id>`）。
+/// 放在存储层：导出服务也要用，service 不能反向依赖 provider。
 const String kCustomSkinPrefix = 'custom:';
 
-/// 自定义皮肤的类型。
-///
-/// 三者共用同一套存储与选择逻辑，只在渲染层分叉：
-/// - [image] 静态图片，原样铺满
-/// - [kenBurns] 动态图片，同一张图做缓慢缩放平移
-/// - [video] 动态视频，循环播放
+/// 自定义皮肤类型。三种共用存储与选择逻辑，只在渲染层分叉。
 enum CustomSkinKind {
   image('image'),
   kenBurns('kenBurns'),
@@ -40,10 +33,7 @@ enum CustomSkinKind {
   bool get isAnimated => this != CustomSkinKind.image;
 }
 
-/// 一条自定义皮肤。
-///
-/// 只记文件名、不记绝对路径：Android 备份恢复、iOS 沙盒重建都会让容器路径变化，
-/// 存绝对路径的话恢复后必然失效。
+/// 一条自定义皮肤。只记文件名不记绝对路径——容器路径在备份恢复后会变。
 @immutable
 class CustomSkin {
   const CustomSkin({
@@ -118,9 +108,8 @@ class CustomSkinException implements Exception {
   String toString() => 'CustomSkinException($reason)';
 }
 
-/// 自定义皮肤的存储：文件落在应用私有目录，元数据放 SharedPreferences。
-///
-/// 文件必须拷贝进来，不能引用相册原路径——用户删掉原图/原视频后背景会直接空掉。
+/// 文件落在私有目录，元数据放 SharedPreferences。
+/// 必须拷贝，不能引用相册原路径——用户删了原图背景就空了。
 class CustomSkinStore {
   CustomSkinStore._();
 
@@ -194,10 +183,7 @@ class CustomSkinStore {
         : _imageExts.contains(normalized);
   }
 
-  /// 把 [source] 拷进私有目录并登记。
-  ///
-  /// [videoDuration] 由调用方先用 video_player 读出后传入，这样本类不依赖
-  /// 平台通道，纯 Dart 环境可以直接测。
+  /// 拷进私有目录并登记。[videoDuration] 由调用方读好传入，本类不碰平台通道。
   static Future<CustomSkin> add({
     required File source,
     required CustomSkinKind kind,
@@ -261,9 +247,7 @@ class CustomSkinStore {
     return next;
   }
 
-  /// 删除一条皮肤及其文件。
-  ///
-  /// 文件删不掉也照样移除条目：留下一条指向不存在文件的记录，比丢一条文件更糟。
+  /// 删除一条皮肤及其文件。文件删失败也照样移除条目，避免留下死记录。
   static Future<List<CustomSkin>> remove(String id) async {
     final list = await load();
     CustomSkin? target;

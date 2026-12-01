@@ -207,13 +207,20 @@ class _SkinTile extends StatelessWidget {
       if (selected) ...[inUse, edit],
       if (locked) skinText(context, '未购买，可试穿', 'Locked, preview available'),
     ].join(' · ');
+    // 标签要压在品牌预览图上，必须自带不透明底色：card.soft 是半透明白，
+    // 拉满 alpha 后深色下会变成纯白块，浅色文字直接看不见。
+    final badgeDark = theme.brightness == Brightness.dark;
     Widget badge(String title) => DecoratedBox(
           decoration: BoxDecoration(
-              color: card.soft.withValues(alpha: 1),
+              color: badgeDark ? const Color(0xFF2C3239) : Colors.white,
               borderRadius: BorderRadius.circular(7)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: Text(title, style: theme.textTheme.labelSmall),
+            child: Text(title,
+                style: theme.textTheme.labelSmall?.copyWith(
+                    color: badgeDark
+                        ? Colors.white70
+                        : const Color(0xFF3A3A3A))),
           ),
         );
     final radius = BorderRadius.circular(17);

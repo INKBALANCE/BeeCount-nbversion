@@ -14,15 +14,11 @@ import '../../skins/premium_skins.dart';
 import '../../styles/header_skins.dart'
     show HeaderSkinFilter, kHeaderSkinNone;
 
-/// 皮肤选择页的「自定义」分组。
-///
-/// 常驻「添加」入口，不管有没有已添加的皮肤都显示——否则第一次用的人会以为
-/// 这个功能不存在。
+/// 皮肤选择页的「自定义」分组。添加入口常驻，没有已添加项时也要显示。
 class CustomSkinSection extends ConsumerWidget {
   const CustomSkinSection({super.key, this.filter = HeaderSkinFilter.all});
 
-  /// 选择页顶部的「全部 / 动态 / 静态」筛选，自定义条目也要跟着筛。
-  /// 「添加」入口不受筛选影响，始终可见。
+  /// 跟随页面顶部的「全部/动态/静态」筛选；添加入口不受影响。
   final HeaderSkinFilter filter;
 
   @override
@@ -75,16 +71,14 @@ class CustomSkinSection extends ConsumerWidget {
               child: Column(children: [
                 BeeMenuRow(
                   title: skinText(context, '添加静态图片', 'Add still image'),
-                  subtitle: skinText(context, '从相册选一张图，最大 20MB',
-                      'Pick from gallery, up to 20MB'),
+                  subtitle: skinText(context, '选择图片，≤20MB', 'Pick an image, ≤20MB'),
                   leading: const BeeLineIcon('Image'),
                   onTap: () => _addImage(context, ref, CustomSkinKind.image),
                 ),
                 const BeeDivider(),
                 BeeMenuRow(
                   title: skinText(context, '添加动态图片', 'Add motion image'),
-                  subtitle: skinText(context, '同一张图缓慢缩放，省电',
-                      'Slow zoom on one photo, battery friendly'),
+                  subtitle: skinText(context, '图片动效', 'Image motion'),
                   leading: const BeeLineIcon('Sparkles'),
                   onTap: () =>
                       _addImage(context, ref, CustomSkinKind.kenBurns),
@@ -92,8 +86,8 @@ class CustomSkinSection extends ConsumerWidget {
                 const BeeDivider(),
                 BeeMenuRow(
                   title: skinText(context, '添加视频', 'Add video'),
-                  subtitle: skinText(context, '不超过 30 秒、100MB',
-                      'Up to 30s and 100MB'),
+                  subtitle: skinText(context, '选择视频，≤100MB/30s',
+                      'Pick a video, ≤100MB/30s'),
                   leading: const BeeLineIcon('Video'),
                   onTap: () => _addVideo(context, ref),
                 ),

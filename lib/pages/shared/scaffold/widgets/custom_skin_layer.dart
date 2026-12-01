@@ -8,10 +8,7 @@ import '../../../../providers/custom_skin_providers.dart';
 import '../../../../providers/video_skin_controller.dart';
 import '../../../../services/skin/custom_skin_store.dart';
 
-/// 自定义皮肤的背景层，铺满整页（挂在 Scaffold 之前，与内置皮肤同层）。
-///
-/// 遮罩盖在图片之上、内容之下：整屏照片上首页标题和余额基本看不清，
-/// 0–100 的强度让用户自己找平衡。
+/// 自定义皮肤背景层，铺满整页。遮罩压在背景之上、内容之下，保证文字可读。
 class CustomSkinLayer extends StatelessWidget {
   const CustomSkinLayer({super.key, required this.entry});
 
@@ -51,12 +48,8 @@ class CustomSkinLayer extends StatelessWidget {
   }
 }
 
-/// 静态图做缓慢缩放平移（Ken Burns）。
-///
-/// 用 Transform 而不是逐帧重绘图片：child 只构建一次，每帧只更新变换矩阵，
-/// 走合成器而不是重新解码/光栅化整张图。
-///
-/// 尊重系统「减弱动态效果」：开启时停在构图完整的一帧。
+/// 静态图缓慢缩放平移（Ken Burns）。用 Transform 而非逐帧重绘：child 只构建
+/// 一次，每帧走合成器；系统开启「减弱动态效果」时停在静止帧。
 class _KenBurnsImage extends StatefulWidget {
   const _KenBurnsImage({required this.path, required this.cacheWidth});
 
@@ -123,13 +116,7 @@ class _KenBurnsImageState extends State<_KenBurnsImage>
   }
 }
 
-/// 视频背景。
-///
-/// 三条省电与正确性约束，缺一不可：
-/// 1. 只有 **当前可见的路由** 才挂载 `VideoPlayer`，被 push 覆盖的页面渲染纯色，
-///    否则同一个纹理会被多层合成；
-/// 2. App 退到后台立即暂停，回到前台恢复——否则后台仍在解码；
-/// 3. 系统开启「减弱动态效果」时不播，停在首帧。
+/// 视频背景。只让当前路由挂 VideoPlayer、退后台即暂停、开启「减弱动态效果」时不播。
 class _VideoSkinBackground extends ConsumerStatefulWidget {
   const _VideoSkinBackground({required this.path});
 
@@ -208,8 +195,7 @@ class _VideoSkinBackgroundState extends ConsumerState<_VideoSkinBackground> {
     if (controller == null ||
         !controller.value.isInitialized ||
         !_routeVisible) {
-      // 未就绪或被覆盖时给纯色：这一层要么看不见，要么很快被首帧替换，
-      // 不值得为它解码任何东西。
+      // 未就绪或被覆盖时给纯色，不为这一层解码。
       return const ColoredBox(color: Color(0xFF1A1712));
     }
     return FittedBox(
