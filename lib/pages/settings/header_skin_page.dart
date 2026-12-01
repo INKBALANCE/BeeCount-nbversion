@@ -13,6 +13,7 @@ import 'appearance/bindings/skin_choices.dart';
 import 'appearance/skin_editor.dart';
 import 'appearance/skin_store_actions.dart';
 import 'video_skin_probe_page.dart';
+import 'custom_skin_section.dart';
 
 class HeaderSkinPage extends ConsumerStatefulWidget {
   const HeaderSkinPage({super.key});
@@ -102,26 +103,12 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
           ],
         );
 
-    /// 自定义皮肤入口（当前只放视频兼容性测试，后续接入图片/视频皮肤）。
-    Widget customGroup() => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BeeSectionLabel(
-                skinText(context, '自定义', 'Custom')),
-            BeeSurface(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: BeeMenuRow(
-                    title: skinText(context, '视频皮肤测试（实验）',
-                        'Video skin test (experimental)'),
-                    subtitle: skinText(context, '确认本机视频播放能力，之后接入自定义皮肤',
-                        'Check local video playback before enabling custom skins'),
-                    leading: const BeeLineIcon('Video'),
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => const VideoSkinProbePage())))),
-            const SizedBox(height: 16),
-          ],
+    /// 自定义皮肤：常驻添加入口 + 已添加的缩略图列表。
+    Widget customGroup() => CustomSkinSection(
+          onOpenVideoProbe: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                  builder: (_) => const VideoSkinProbePage())),
         );
 
     Widget autumnGroup() => Column(

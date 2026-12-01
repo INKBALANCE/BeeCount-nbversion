@@ -7,6 +7,8 @@ import '../../../../providers/theme_providers.dart';
 import '../../../../styles/header_skins.dart';
 import '../../appearance/page_skin_scope.dart';
 import '../../appearance/skin_animation_scope.dart';
+import '../../../../providers/custom_skin_providers.dart';
+import 'custom_skin_layer.dart';
 
 /// The scene and shared material never reserve header space, change the body's
 /// constraints, or recreate its scroll/data subtree when a skin changes.
@@ -36,7 +38,13 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = headerSkinById(ref.watch(displayHeaderSkinProvider));
+    final skinId = ref.watch(displayHeaderSkinProvider);
+    final customSkin = ref.watch(activeCustomSkinProvider);
+    // 自定义皮肤不注册在 kHeaderSkins 里，headerSkinById 对它返回 null，
+    // 这里把两条来源合成一个「有没有皮肤」的判断给下面的材质用。
+    final HeaderSkin? skin =
+        customSkin == null ? headerSkinById(skinId) : null;
+    final hasSkin = customSkin != null || skin != null;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final primary = skin?.boundPrimary ?? Theme.of(context).colorScheme.primary;
     final top = MediaQuery.paddingOf(context).top;
@@ -69,6 +77,10 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                         key: scene.canvasKey,
                         fit: StackFit.expand,
                         children: [
+                          // 自定义皮肤直接铺在底色之上；内置皮肤的渐变与画稿
+                          // 只在 skin != null 时渲染，两条路径互斥。
+                          if (customSkin != null)
+                            CustomSkinLayer(entry: customSkin),
                           if (skin != null)
                             decoration(DecoratedBox(
                                 decoration: BoxDecoration(
@@ -127,7 +139,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                                       })),
                             )),
                           BeePageMaterial(
-                              enabled: skin != null,
+                              enabled: hasSkin,
                               opacity: ref.watch(skinCardOpacityProvider),
                               blur: ref.watch(skinCardBlurProvider),
                               child: Scaffold(
