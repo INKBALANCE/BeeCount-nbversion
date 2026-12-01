@@ -3,11 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/theme_providers.dart';
 import '../services/skin/custom_skin_store.dart';
 
-/// 自定义皮肤在 `headerSkin` 里的 id 前缀，形如 `custom:1759..._0`。
-///
-/// 用前缀而不是单独字段：现有 `headerSkin` 就是一个字符串，皮肤选择页、
-/// 配置导入导出、皮肤启用开关全都围着它转，加前缀的兼容成本最低。
-const String kCustomSkinPrefix = 'custom:';
+// 前缀常量定义在存储层（导出服务也要用），这里转出去给界面层直接用。
+export '../services/skin/custom_skin_store.dart' show kCustomSkinPrefix;
 
 String customSkinIdOf(String id) => '$kCustomSkinPrefix$id';
 

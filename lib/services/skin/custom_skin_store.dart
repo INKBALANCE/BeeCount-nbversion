@@ -8,6 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../system/logger_service.dart';
 
+/// 自定义皮肤在 `headerSkin` 里的 id 前缀，形如 `custom:1759..._0`。
+///
+/// 放在存储层而不是 provider：导出/导入服务也要用到它，让 service 反向依赖
+/// provider 会绕成环。
+const String kCustomSkinPrefix = 'custom:';
+
 /// 自定义皮肤的类型。
 ///
 /// 三者共用同一套存储与选择逻辑，只在渲染层分叉：

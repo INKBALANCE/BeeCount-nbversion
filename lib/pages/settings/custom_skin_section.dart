@@ -4,23 +4,26 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../providers/custom_skin_providers.dart';
 import '../../providers/theme_providers.dart';
 import '../../services/skin/custom_skin_store.dart';
 import '../../skins/premium_skins.dart';
 
-import '../../styles/header_skins.dart' show kHeaderSkinNone;
+import '../../styles/header_skins.dart'
+    show HeaderSkinFilter, kHeaderSkinNone;
 
 /// 皮肤选择页的「自定义」分组。
 ///
 /// 常驻「添加」入口，不管有没有已添加的皮肤都显示——否则第一次用的人会以为
 /// 这个功能不存在。
 class CustomSkinSection extends ConsumerWidget {
-  const CustomSkinSection({super.key, required this.onOpenVideoProbe});
+  const CustomSkinSection({super.key, this.filter = HeaderSkinFilter.all});
 
-  /// 视频皮肤的渲染还没接上，先复用第 0 步的兼容性测试页。
-  final VoidCallback onOpenVideoProbe;
+  /// 选择页顶部的「全部 / 动态 / 静态」筛选，自定义条目也要跟着筛。
+  /// 「添加」入口不受筛选影响，始终可见。
+  final HeaderSkinFilter filter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +33,14 @@ class CustomSkinSection extends ConsumerWidget {
     return entries.when(
       loading: () => const SizedBox(height: 60),
       error: (_, __) => const SizedBox(height: 60),
-      data: (list) {
+      data: (all) {
+        final list = switch (filter) {
+          HeaderSkinFilter.all => all,
+          HeaderSkinFilter.animated =>
+            all.where((e) => e.skin.kind.isAnimated).toList(),
+          HeaderSkinFilter.static_ =>
+            all.where((e) => !e.skin.kind.isAnimated).toList(),
+        };
         CustomSkinEntry? active;
         for (final entry in list) {
           if (customSkinIdOf(entry.skin.id) == selectedId) {
@@ -81,11 +91,11 @@ class CustomSkinSection extends ConsumerWidget {
                 ),
                 const BeeDivider(),
                 BeeMenuRow(
-                  title: skinText(context, '视频皮肤（测试中）', 'Video skin (testing)'),
-                  subtitle: skinText(context, '先验证本机播放能力',
-                      'Check local playback first'),
+                  title: skinText(context, '添加视频', 'Add video'),
+                  subtitle: skinText(context, '不超过 30 秒、100MB',
+                      'Up to 30s and 100MB'),
                   leading: const BeeLineIcon('Video'),
-                  onTap: onOpenVideoProbe,
+                  onTap: () => _addVideo(context, ref),
                 ),
               ]),
             ),
@@ -109,6 +119,53 @@ class CustomSkinSection extends ConsumerWidget {
     try {
       final skin = await CustomSkinStore.add(
           source: File(picked.path), kind: kind);
+      ref.invalidate(customSkinEntriesProvider);
+      ref.read(headerSkinProvider.notifier).state = customSkinIdOf(skin.id);
+      if (context.mounted) {
+        showBeeToast(context, skinText(context, '已添加并启用', 'Added and enabled'),
+            tone: BeeTone.success);
+      }
+    } on CustomSkinException catch (e) {
+      if (context.mounted) {
+        showBeeToast(context, _reasonText(context, e.reason), tone: BeeTone.error);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showBeeToast(
+            context, skinText(context, '添加失败，请重试', 'Failed, please retry'),
+            tone: BeeTone.error);
+      }
+    }
+  }
+
+  Future<void> _addVideo(BuildContext context, WidgetRef ref) async {
+    final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (picked == null) return;
+    final file = File(picked.path);
+
+    // 先读时长再决定要不要拷：超时的视频可能是 100MB，白拷一次很浪费
+    final probe = VideoPlayerController.file(file);
+    Duration? duration;
+    try {
+      await probe.initialize();
+      duration = probe.value.duration;
+    } catch (_) {
+      duration = null;
+    } finally {
+      await probe.dispose();
+    }
+    if (duration == null) {
+      if (context.mounted) {
+        showBeeToast(
+            context, skinText(context, '无法读取这个视频', 'Cannot read this video'),
+            tone: BeeTone.error);
+      }
+      return;
+    }
+
+    try {
+      final skin = await CustomSkinStore.add(
+          source: file, kind: CustomSkinKind.video, videoDuration: duration);
       ref.invalidate(customSkinEntriesProvider);
       ref.read(headerSkinProvider.notifier).state = customSkinIdOf(skin.id);
       if (context.mounted) {

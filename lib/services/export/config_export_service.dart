@@ -12,6 +12,7 @@ import '../system/logger_service.dart';
 import '../../ai/providers/ai_constants.dart';
 import '../../ai/providers/ai_provider_config.dart';
 import '../../ai/providers/ai_provider_manager.dart';
+import '../skin/custom_skin_store.dart' show kCustomSkinPrefix;
 
 // 导入 OrderingTerm
 typedef OrderingTerm = d.OrderingTerm;
@@ -1469,7 +1470,14 @@ class ConfigExportService {
     final customFontScale = prefs.getDouble('customFontScale');
     final themeMode = prefs.getString('themeMode');
     final darkModePatternStyle = prefs.getString('darkModePatternStyle');
-    final headerSkin = prefs.getString('headerSkin');
+    // 自定义皮肤只有 id 会被写进配置，图片/视频留在本机私有目录。导到别的
+    // 设备上这条 id 找不到对应文件，背景会直接空掉，所以导出时降级为无皮肤。
+    final savedHeaderSkin = prefs.getString('headerSkin');
+    final headerSkin =
+        (savedHeaderSkin != null &&
+                savedHeaderSkin.startsWith(kCustomSkinPrefix))
+            ? 'none'
+            : savedHeaderSkin;
     final skinCardOpacity = prefs.getDouble('skinCardOpacity');
     final skinCardBlur = prefs.getDouble('skinCardBlur');
     final compactAmount = prefs.getBool('compactAmount');

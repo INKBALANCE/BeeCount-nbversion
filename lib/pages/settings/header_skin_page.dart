@@ -12,7 +12,6 @@ import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'appearance/bindings/skin_choices.dart';
 import 'appearance/skin_editor.dart';
 import 'appearance/skin_store_actions.dart';
-import 'video_skin_probe_page.dart';
 import 'custom_skin_section.dart';
 
 class HeaderSkinPage extends ConsumerStatefulWidget {
@@ -104,12 +103,7 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
         );
 
     /// 自定义皮肤：常驻添加入口 + 已添加的缩略图列表。
-    Widget customGroup() => CustomSkinSection(
-          onOpenVideoProbe: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                  builder: (_) => const VideoSkinProbePage())),
-        );
+    Widget customGroup() => CustomSkinSection(filter: _filter);
 
     Widget autumnGroup() => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
