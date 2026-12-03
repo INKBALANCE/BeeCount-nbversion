@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../providers/custom_skin_providers.dart';
 import '../../../../providers/video_skin_controller.dart';
 import '../../../../services/skin/custom_skin_store.dart';
+import '../../../../services/system/logger_service.dart';
 
 /// 自定义皮肤背景层，铺满整页。遮罩压在背景之上、内容之下，保证文字可读。
 class CustomSkinLayer extends StatelessWidget {
@@ -171,13 +172,32 @@ class _VideoSkinBackgroundState extends ConsumerState<_VideoSkinBackground> {
     if (!mounted || !_routeVisible || _noMotion) return;
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
-    await controller.play();
+    if (controller.value.isPlaying) return;
+    try {
+      await controller.play();
+    } catch (e) {
+      // ExoPlayer 在频繁 pause/play 后可能停在 IDLE/ENDED，直接 play 会抛，
+      // 而异常会被 AppLifecycleListener 静默吞掉、不会重试 —— 表现就是背景
+      // 从此变成一块纯色。这里回退到起点重播，仍失败就重建播放器。
+      logger.warning('VideoSkin', '恢复播放失败，尝试回到起点重播', e);
+      try {
+        await controller.seekTo(Duration.zero);
+        await controller.play();
+      } catch (e2) {
+        logger.warning('VideoSkin', '重播仍失败，重建播放器', e2);
+        ref.invalidate(videoSkinControllerProvider(widget.path));
+      }
+    }
   }
 
   Future<void> _pause() async {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
-    if (controller.value.isPlaying) await controller.pause();
+    try {
+      if (controller.value.isPlaying) await controller.pause();
+    } catch (_) {
+      // 暂停失败无需处理，下次 play 前会走恢复逻辑
+    }
   }
 
   @override

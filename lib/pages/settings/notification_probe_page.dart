@@ -8,6 +8,7 @@ import '../../data/db.dart';
 import '../../providers.dart';
 import '../../services/automation/notification_auto_importer.dart';
 import '../../services/platform/notification_probe_service.dart';
+import '../../services/system/logger_service.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'notification_probe_apps_page.dart';
 
@@ -29,6 +30,9 @@ class _NotificationProbePageState
   bool _running = false;
   bool _granted = false;
   bool _connected = false;
+
+  /// 只认 onListenerConnected 回调；_connected 还包含"最近有通知"的兜底。
+  bool _callbackConnected = false;
   bool _enabled = false;
   Set<String> _allowed = <String>{};
   DateTime? _lastEventAt;
@@ -65,6 +69,7 @@ class _NotificationProbePageState
     final records = await NotificationProbeService.readRecords();
     final stats = await NotificationProbeService.stats();
     final diagnostics = await NotificationProbeService.diagnostics();
+    final callbackConnected = diagnostics['callbackConnected'] == true;
     final lastEventMs = (diagnostics['lastEventAt'] as num?)?.toInt() ?? 0;
     final config = await NotificationAutoImportConfig.load();
     List<Category> categories = const [];
@@ -76,6 +81,7 @@ class _NotificationProbePageState
     setState(() {
       _granted = granted;
       _connected = connected;
+      _callbackConnected = callbackConnected;
       _enabled = enabled;
       _allowed = allowed;
       _records = records;
@@ -98,7 +104,9 @@ class _NotificationProbePageState
     await _reload();
   }
 
-  /// 重连：请求系统重绑 -> 轮询确认 -> 仍不通就引导去重新授权。
+  /// 重连：请求系统重绑 -> 轮询确认 -> 仍不通就给出可执行的引导。
+  ///
+  /// 不再自动跳设置页：用户已经主动点过重试，再被强行跳走只会更困惑。
   Future<void> _reconnect() async {
     if (!_granted) {
       await NotificationProbeService.openPermissionSettings();
@@ -106,17 +114,66 @@ class _NotificationProbePageState
     }
     await NotificationProbeService.setEnabled(true);
     final ok = await NotificationProbeService.rebind();
-    if (!ok && mounted) {
-      showBeeToast(context, '系统拒绝了重绑请求，请重新授权', tone: BeeTone.warning);
-    }
-    for (final wait in const [300, 800, 1500]) {
+    logger.info('Listener', '手动重绑请求，系统应答=$ok');
+    for (final wait in const [300, 800, 1500, 3000]) {
       await Future<void>.delayed(Duration(milliseconds: wait));
       await _reload();
-      if (_connected) return;
+      if (_callbackConnected) {
+        logger.info('Listener', '手动重绑成功');
+        return;
+      }
     }
     if (!mounted) return;
-    showBeeToast(context, '仍未连接，试试重新打开通知使用权', tone: BeeTone.warning);
-    await NotificationProbeService.openPermissionSettings();
+    logger.warning('Listener', '手动重绑未恢复，回调仍未触发');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('监听服务仍未连上'),
+        content: const Text(
+            '系统侧可能还挂着上一次的绑定。请到「通知使用权」里把本应用的开关'
+            '关掉、再重新打开，等几秒后回来看。\n\n'
+            '如果反复如此，把本应用加入「应用启动管理」的自启动白名单，'
+            '否则后台会被系统清理。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('知道了')),
+          TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await NotificationProbeService.openPermissionSettings();
+              },
+              child: const Text('去设置')),
+        ],
+      ),
+    );
+  }
+
+  /// 一键复制当前状态，排查时直接贴出来，不用逐项念。
+  Future<void> _copyDiagnostics() async {
+    String ago(DateTime at) {
+      final diff = DateTime.now().difference(at);
+      if (diff.inMinutes < 1) return '刚刚';
+      if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
+      if (diff.inHours < 24) return '${diff.inHours} 小时前';
+      return '${diff.inDays} 天前';
+    }
+
+    final text = [
+      '权限: ${_granted ? "已授予" : "未授予"}',
+      '服务回调: ${_callbackConnected ? "已连接" : "未触发"}',
+      '兜底判定: ${_connected ? "认为已连接" : "未连接"}',
+      '最近通知: ${_lastEventAt == null ? "无记录" : ago(_lastEventAt!)}',
+      '采样开关: ${_enabled ? "开" : "关"}',
+      '允许的 App: ${_allowed.length} 个',
+      '队列: ${_stats.total} 条（疑似支付 ${_stats.accepted}，含金额 ${_stats.withAmount}）',
+      '自动入账: ${_config.enabled ? "开" : "关"}，'
+          '支出分类=${_config.expenseCategoryId ?? "未配"}，'
+          '收入分类=${_config.incomeCategoryId ?? "未配"}',
+    ].join('\n');
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      showBeeToast(context, '诊断信息已复制', tone: BeeTone.success);
+    }
   }
 
   Future<void> _saveConfig(NotificationAutoImportConfig next) async {
@@ -295,13 +352,25 @@ class _NotificationProbePageState
           const BeeDivider(),
           BeeMenuRow(
             title: '监听服务',
-            subtitle: _connected
+            // 三态：回调确认 / 仅靠最近通知推断 / 真的断了。
+            // 中间态很关键——服务被系统解绑后回调不会再触发，但队列里还有
+            // 近期记录，只报"已连接"会让用户以为一切正常。
+            subtitle: _callbackConnected
                 ? (_lastEventAt == null
                     ? '已连接'
                     : '已连接 · 最近 ${_ago(_lastEventAt!)}')
-                : '未连接，点此重绑',
+                : _connected
+                    ? '回调未触发（${_lastEventAt == null ? "无记录" : "${_ago(_lastEventAt!)}有通知"}），点此重绑'
+                    : '未连接，点此重绑',
             leading: const BeeLineIcon('Zap', size: 20),
             onTap: _reconnect,
+          ),
+          const BeeDivider(),
+          BeeMenuRow(
+            title: '复制诊断信息',
+            subtitle: '权限 / 连接 / 队列 / 开关一次带走',
+            leading: const BeeLineIcon('Copy', size: 20),
+            onTap: _copyDiagnostics,
           ),
           const BeeDivider(),
           BeeMenuRow(

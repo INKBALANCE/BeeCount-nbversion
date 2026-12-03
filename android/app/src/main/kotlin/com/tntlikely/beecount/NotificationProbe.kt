@@ -90,6 +90,9 @@ object NotificationProbe {
 
     /** 诊断信息，日志与界面共用。 */
     fun diagnostics(context: Context): Map<String, Any?> = mapOf(
+        // callbackConnected 只反映 onListenerConnected 回调，不掺"最近有通知"
+        // 的兜底——界面要靠它区分"真的连着"和"看着像连着"。
+        "callbackConnected" to connected,
         "connected" to isConnected(),
         "permission" to isPermissionGranted(context),
         "enabled" to isEnabled(context),

@@ -22,11 +22,17 @@ class NotificationProbeService : NotificationListenerService() {
     }
 
     private fun scheduleRebind(attempt: Int) {
-        val delays = longArrayOf(1000L, 3000L, 10000L)
-        if (attempt >= delays.size) return
+        // 系统解绑后不一定会立刻允许重绑，鸿蒙上尤其明显。重试窗口拉到约
+        // 1.5 分钟，覆盖"进程刚被回收、系统还没准备好"的那段时间。
+        val delays = longArrayOf(1000L, 5000L, 15000L, 60000L)
+        if (attempt >= delays.size) {
+            LoggerPlugin.warning("NotificationProbe", "断线重试 ${delays.size} 次仍未恢复，等待回前台再试")
+            return
+        }
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             if (NotificationProbe.isConnected()) return@postDelayed
-            NotificationProbe.rebind(this, "断线重试#$attempt")
+            LoggerPlugin.info("NotificationProbe", "断线重试 #${attempt + 1}")
+            NotificationProbe.rebind(this, "断线重试#${attempt + 1}")
             if (!NotificationProbe.isConnected()) scheduleRebind(attempt + 1)
         }, delays[attempt])
     }

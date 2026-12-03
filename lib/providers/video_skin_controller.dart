@@ -14,7 +14,12 @@ final videoSkinControllerProvider =
   final file = File(path);
   if (!file.existsSync()) return null;
 
-  final controller = VideoPlayerController.file(file);
+  final controller = VideoPlayerController.file(
+    file,
+    // 不抢音频焦点：默认 handleAudioFocus=true，初始化即请求焦点，
+    // 会把用户正在播放的音乐/视频暂停。静音不代表不占焦点。
+    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+  );
   ref.onDispose(() {
     unawaited(controller.dispose());
   });

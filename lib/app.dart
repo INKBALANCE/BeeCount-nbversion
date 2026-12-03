@@ -757,13 +757,20 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  /// 进程被冻结后回调可能不再触发，回前台时静默补一次 rebind。
+  /// 进程被冻结后回调可能不再触发，回前台时补一次 rebind。
+  ///
+  /// 必须打日志：这里静默失败过的话，用户看到的只是"自动记账不工作了"，
+  /// 没有任何线索指向监听服务已经断开。
   Future<void> _ensureListenerConnected() async {
     try {
       if (!NotificationProbeService.isSupported) return;
       if (await NotificationProbeService.isConnected()) return;
-      await NotificationProbeService.rebind();
-    } catch (_) {}
+      logger.info('Listener', '回前台检测到监听服务未连接，尝试重新绑定');
+      final ok = await NotificationProbeService.rebind();
+      logger.info('Listener', '回前台重绑结果: $ok');
+    } catch (e) {
+      logger.warning('Listener', '回前台重绑异常', e);
+    }
   }
 
   /// 把通知日志里"解析成功但还没入账"的记录写进当前账本。

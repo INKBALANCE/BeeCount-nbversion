@@ -97,7 +97,10 @@ class NotificationAutoImporter {
     NotificationAutoImportConfig? config,
   }) async {
     final cfg = config ?? await NotificationAutoImportConfig.load();
-    if (!cfg.enabled) return const NotificationAutoImportReport();
+    if (!cfg.enabled) {
+      logger.info(_tag, '自动入账开关关闭，跳过');
+      return const NotificationAutoImportReport();
+    }
 
     final records = await NotificationProbeService.readRecords();
     // 只处理解析出金额且方向明确的；占位通知、折叠丢失的都不动，留在日志里
@@ -105,6 +108,11 @@ class NotificationAutoImporter {
         .where((r) => r.amount != null && r.direction != 'unknown')
         .toList()
       ..sort((a, b) => a.postedAt.compareTo(b.postedAt));
+    logger.info(
+        _tag,
+        '读取通知日志 ${records.length} 条，可入账 ${eligible.length} 条'
+        '（支出分类=${cfg.expenseCategoryId ?? "未配"}，'
+        '收入分类=${cfg.incomeCategoryId ?? "未配"}）');
     if (eligible.isEmpty) return const NotificationAutoImportReport();
 
     // 一次性取回窗口内的已有交易，避免逐条查库
@@ -169,10 +177,10 @@ class NotificationAutoImporter {
 
     final report = NotificationAutoImportReport(
         imported: imported, duplicated: duplicated, pending: pending);
-    if (!report.isEmpty) {
-      logger.info(_tag,
-          '通知入账：新增 $imported，重复 $duplicated，待处理 $pending');
-    }
+    logger.info(
+        _tag,
+        '通知入账结束：新增 $imported，重复 $duplicated，待处理 $pending，'
+        '已从队列移除 ${consumed.length} 条');
     return report;
   }
 
